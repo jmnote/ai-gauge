@@ -72,7 +72,7 @@ func rescaledWidth(width, from, to int) int {
 }
 
 func maximizedScale(contentHeight, workHeight int) int {
-	return max(config.MinUIScale, min(workHeight*100/contentHeight, config.MaxUIScale))
+	return max(config.MinUIScale, workHeight*100/contentHeight)
 }
 
 func anchoredX(x, oldWidth, newWidth, origin, extent int) int {
