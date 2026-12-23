@@ -1,9 +1,14 @@
 package ui
 
-import "math"
+import (
+	"math"
+
+	"github.com/jmnote/ai-gauge/internal/config"
+)
 
 const (
-	baseWindowWidth   = 250
+	minLogicalWidth   = 200
+	maxLogicalWidth   = 600
 	baseSettingsWidth = 320
 	maxSettingsWidth  = 480
 )
@@ -25,33 +30,71 @@ type sizingRect struct {
 	left, top, right, bottom int
 }
 
-func scaledHeight(width, contentHeight, workHeight int) int {
-	height := int(math.Ceil(float64(contentHeight*width) / baseWindowWidth))
+const sizingEvent = "aigauge:window-sizing"
+
+type sizingUpdate struct {
+	Active       bool    `json:"active"`
+	LogicalWidth float64 `json:"logicalWidth"`
+	Scale        int     `json:"scale"`
+}
+
+type dragState struct {
+	active       bool
+	scaling      bool
+	logicalWidth float64
+}
+
+type sizingContext struct {
+	contentHeight int
+	scale         float64
+	logicalWidth  float64
+	dpiScale      float64
+	workWidth     int
+	workHeight    int
+}
+
+func (edge sizingEdge) scales() bool { return edge != edgeLeft && edge != edgeRight }
+
+func scaledHeight(contentHeight, scale, workHeight int) int {
+	height := (contentHeight*scale + 99) / 100
 	if workHeight > 0 {
 		height = min(height, workHeight)
 	}
 	return height
 }
 
-func settingsWidthFor(windowWidth int) int {
-	return max(baseSettingsWidth, min(baseSettingsWidth*windowWidth/baseWindowWidth, maxSettingsWidth))
+func settingsWidthFor(scale int) int {
+	return max(baseSettingsWidth, min(baseSettingsWidth*scale/100, maxSettingsWidth))
 }
 
-func proportionalRect(rect sizingRect, edge sizingEdge, contentHeight int, dpiScale float64, workWidth, workHeight int) sizingRect {
-	ratio := float64(contentHeight) / baseWindowWidth
-	width := float64(rect.right - rect.left)
-	widthFromHeight := float64(rect.bottom-rect.top) / ratio
-	switch edge {
-	case edgeLeft, edgeRight:
-	case edgeTop, edgeBottom:
-		width = widthFromHeight
-	default:
-		width = max(width, widthFromHeight)
-	}
+func dragScale(width, logicalWidth float64) int {
+	return max(config.MinUIScale, min(int(math.Round(width/logicalWidth*100)), config.MaxUIScale))
+}
 
-	widest := min(maxWindowWidth*dpiScale, float64(workWidth), float64(workHeight)/ratio)
-	width = math.Round(max(minWindowWidth*dpiScale, min(width, widest)))
-	height := min(int(math.Ceil(width*ratio)), workHeight)
+func sizedRect(rect sizingRect, edge sizingEdge, ctx sizingContext) sizingRect {
+	width := float64(rect.right - rect.left)
+	contentHeight := float64(ctx.contentHeight)
+	var height float64
+	if edge.scales() {
+		ratio := contentHeight / ctx.logicalWidth
+		widthFromHeight := float64(rect.bottom-rect.top) / ratio
+		if edge == edgeTop || edge == edgeBottom {
+			width = widthFromHeight
+		} else {
+			width = max(width, widthFromHeight)
+		}
+		narrowest := max(minWindowWidth, ctx.logicalWidth*config.MinUIScale/100) * ctx.dpiScale
+		widest := min(maxWindowWidth, ctx.logicalWidth*config.MaxUIScale/100) * ctx.dpiScale
+		widest = min(widest, float64(ctx.workWidth), float64(ctx.workHeight)/ratio)
+		width = math.Round(max(narrowest, min(width, widest)))
+		height = width * ratio
+	} else {
+		narrowest := max(minWindowWidth, minLogicalWidth*ctx.scale) * ctx.dpiScale
+		widest := min(maxWindowWidth, maxLogicalWidth*ctx.scale) * ctx.dpiScale
+		width = math.Round(max(narrowest, min(width, widest, float64(ctx.workWidth))))
+		height = contentHeight * ctx.scale * ctx.dpiScale
+	}
+	pixelHeight := min(int(math.Ceil(height)), ctx.workHeight)
 
 	switch edge {
 	case edgeLeft, edgeTopLeft, edgeBottomLeft:
@@ -61,9 +104,9 @@ func proportionalRect(rect sizingRect, edge sizingEdge, contentHeight int, dpiSc
 	}
 	switch edge {
 	case edgeTop, edgeTopLeft, edgeTopRight:
-		rect.top = rect.bottom - height
+		rect.top = rect.bottom - pixelHeight
 	default:
-		rect.bottom = rect.top + height
+		rect.bottom = rect.top + pixelHeight
 	}
 	return rect
 }

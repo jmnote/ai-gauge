@@ -48,6 +48,7 @@ type App struct {
 	onContentHeight       func(height int)
 	onSettingsHeight      func(height int)
 	onWindowWidth         func(width int)
+	onResetUIScale        func()
 	onSetAlwaysOnTop      func(alwaysOnTop bool)
 	onHideToTray          func()
 	onOpenSettings        func()
@@ -539,6 +540,25 @@ func (a *App) SetTheme(theme string) error {
 		settings.Theme = theme
 		return nil
 	})
+}
+
+func (a *App) SetUIScale(scale int) error {
+	if scale < config.MinUIScale || scale > config.MaxUIScale {
+		return fmt.Errorf("invalid UI scale %d", scale)
+	}
+	return a.updateSettings(func(settings *config.Settings) error {
+		settings.UIScale = scale
+		return nil
+	})
+}
+
+func (a *App) SetResetUIScaleHandler(handler func()) { a.onResetUIScale = handler }
+
+func (a *App) ResetUIScale() error {
+	if a.onResetUIScale != nil {
+		a.onResetUIScale()
+	}
+	return a.SetUIScale(100)
 }
 
 func (a *App) SetSavedWindowWidth(width int) error {

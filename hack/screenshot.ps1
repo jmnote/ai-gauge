@@ -4,6 +4,8 @@ param(
     [int]$WaitSeconds = 15,
     [int]$RenderWaitSeconds = 20,
     [int]$ThemeSwitchWaitMilliseconds = 300,
+    [ValidateRange(80, 400)]
+    [int]$UIScale = 100,
     [ValidateRange(200, 1000)]
     [int]$WindowWidth = 250
 )
@@ -213,6 +215,7 @@ $originalSettings = [System.IO.File]::ReadAllBytes($settingsPath)
 $process = $null
 try {
     $json = [System.Text.Encoding]::UTF8.GetString($originalSettings)
+    $json = Set-JsonNumber $json "uiScale" $UIScale
     $json = Set-JsonNumber $json "windowWidth" $WindowWidth
     [System.IO.File]::WriteAllText($settingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
     $process = Start-Process -FilePath $Executable -ArgumentList @("--settings") -PassThru

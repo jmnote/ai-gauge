@@ -33,6 +33,8 @@ type runtime struct {
 	layoutMu       sync.Mutex
 	contentHeight  atomic.Int32
 	sizing         atomic.Bool
+	uiScale        atomic.Int32
+	drag           dragState
 }
 
 const (
@@ -48,6 +50,11 @@ func Run(frontendAssets fs.FS, icon []byte, startHidden, openSettings bool) erro
 	appService := usageapp.NewApp(rt.setContentHeight, rt.setWindowWidth, rt.setAlwaysOnTop, rt.hideToTray, rt.showSettingsWindow, rt.emitSettingsChanged, rt.setGlobalHotkey)
 	rt.appService = appService
 	appService.SetSettingsContentHeightHandler(rt.setSettingsContentHeight)
+	appService.SetResetUIScaleHandler(rt.resetUIScale)
+	rt.uiScale.Store(100)
+	if settings, err := appService.GetSettings(); err == nil {
+		rt.uiScale.Store(int32(settings.UIScale))
+	}
 
 	rt.application = application.New(application.Options{
 		Name: "AI Gauge",
@@ -131,7 +138,7 @@ func (rt *runtime) resizeWindowLocked(width int) {
 	}
 	height := currentHeight
 	if contentHeight := int(rt.contentHeight.Load()); contentHeight > 0 {
-		height = scaledHeight(width, contentHeight, workHeight)
+		height = scaledHeight(contentHeight, int(rt.uiScale.Load()), workHeight)
 	}
 	if width == currentWidth && height == currentHeight {
 		return
@@ -167,14 +174,33 @@ func (rt *runtime) setWindowWidth(width int) {
 	}
 }
 
-func (rt *runtime) resizeSettingsWindow(windowWidth int) {
+func (rt *runtime) resetUIScale() {
+	rt.layoutMu.Lock()
+	defer rt.layoutMu.Unlock()
+	if rt.window == nil {
+		return
+	}
+	width, _ := rt.window.Size()
+	previousScale := int(rt.uiScale.Swap(100))
+	rt.application.Event.Emit(sizingEvent, sizingUpdate{Scale: 100})
+	rt.resizeWindowLocked(max(minWindowWidth, (width*100+previousScale/2)/previousScale))
+}
+
+func (rt *runtime) finishSizing() {
+	scale := int(rt.uiScale.Load())
+	rt.application.Event.Emit(sizingEvent, sizingUpdate{Scale: scale})
+	rt.fitContentHeight()
+	_ = rt.appService.SetUIScale(scale)
+}
+
+func (rt *runtime) resizeSettingsWindow(scale int) {
 	rt.layoutMu.Lock()
 	defer rt.layoutMu.Unlock()
 	if rt.settingsWindow == nil {
 		return
 	}
 	width, height := rt.settingsWindow.Size()
-	if target := settingsWidthFor(windowWidth); width > 0 && width != target {
+	if target := settingsWidthFor(scale); width > 0 && width != target {
 		rt.settingsWindow.SetSize(target, height)
 	}
 }
@@ -188,7 +214,7 @@ func (rt *runtime) emitSettingsChanged(settings config.Settings) {
 		return
 	}
 	rt.application.Event.Emit(settingsChangedEvent, settings)
-	rt.resizeSettingsWindow(settings.WindowWidth)
+	rt.resizeSettingsWindow(settings.UIScale)
 }
 
 func (rt *runtime) setAlwaysOnTop(alwaysOnTop bool) {
@@ -269,7 +295,7 @@ func (rt *runtime) showSettingsWindow() {
 func (rt *runtime) createSettingsWindow() {
 	width := baseSettingsWidth
 	if settings, err := rt.appService.GetSettings(); err == nil {
-		width = settingsWidthFor(settings.WindowWidth)
+		width = settingsWidthFor(settings.UIScale)
 	}
 	rt.settingsWindow = rt.application.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:            "settings",

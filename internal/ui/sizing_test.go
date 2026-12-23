@@ -2,36 +2,52 @@ package ui
 
 import "testing"
 
-func TestProportionalRect(t *testing.T) {
-	start := sizingRect{100, 100, 350, 500}
+func TestSizedRect(t *testing.T) {
+	base := sizingContext{contentHeight: 400, scale: 1, logicalWidth: 250, dpiScale: 1, workWidth: 1920, workHeight: 1000}
+	scaled := base
+	scaled.scale = 1.5
+	highDPI := base
+	highDPI.dpiScale = 1.5
 	for _, tc := range []struct {
 		name string
 		rect sizingRect
 		edge sizingEdge
-		dpi  float64
+		ctx  sizingContext
 		want sizingRect
 	}{
-		{"right grows height", sizingRect{100, 100, 600, 500}, edgeRight, 1, sizingRect{100, 100, 600, 900}},
-		{"left keeps right edge", sizingRect{0, 100, 350, 500}, edgeLeft, 1, sizingRect{0, 100, 350, 660}},
-		{"bottom grows width", sizingRect{100, 100, 350, 700}, edgeBottom, 1, sizingRect{100, 100, 475, 700}},
-		{"top keeps bottom edge", sizingRect{100, 20, 350, 500}, edgeTop, 1, sizingRect{100, 20, 400, 500}},
-		{"top left keeps bottom right", sizingRect{0, 100, 350, 500}, edgeTopLeft, 1, sizingRect{0, -60, 350, 500}},
-		{"bottom right uses larger axis", sizingRect{100, 100, 400, 900}, edgeBottomRight, 1, sizingRect{100, 100, 600, 900}},
-		{"minimum", sizingRect{100, 100, 110, 500}, edgeRight, 1, sizingRect{100, 100, 300, 420}},
-		{"limited by work height", sizingRect{100, 100, 1500, 500}, edgeRight, 1, sizingRect{100, 100, 725, 1100}},
-		{"minimum follows dpi", sizingRect{100, 100, 110, 500}, edgeRight, 1.5, sizingRect{100, 100, 400, 580}},
-		{"unchanged", start, edgeRight, 1, start},
+		{"right changes only width", sizingRect{100, 100, 600, 500}, edgeRight, base, sizingRect{100, 100, 600, 500}},
+		{"left keeps right edge", sizingRect{0, 100, 350, 500}, edgeLeft, base, sizingRect{0, 100, 350, 500}},
+		{"width maximum", sizingRect{100, 100, 900, 500}, edgeRight, base, sizingRect{100, 100, 700, 500}},
+		{"width minimum follows scale", sizingRect{100, 100, 200, 700}, edgeRight, scaled, sizingRect{100, 100, 400, 700}},
+		{"width drag at high dpi", sizingRect{100, 100, 110, 700}, edgeRight, highDPI, sizingRect{100, 100, 400, 700}},
+		{"bottom scales width", sizingRect{100, 100, 350, 700}, edgeBottom, base, sizingRect{100, 100, 475, 700}},
+		{"top keeps bottom edge", sizingRect{100, 20, 350, 500}, edgeTop, base, sizingRect{100, 20, 400, 500}},
+		{"top left keeps bottom right", sizingRect{0, 100, 350, 500}, edgeTopLeft, base, sizingRect{0, -60, 350, 500}},
+		{"corner uses larger axis", sizingRect{100, 100, 400, 900}, edgeBottomRight, base, sizingRect{100, 100, 600, 900}},
+		{"corner minimum", sizingRect{100, 100, 110, 110}, edgeBottomRight, base, sizingRect{100, 100, 300, 420}},
+		{"corner limited by work height", sizingRect{100, 100, 1500, 500}, edgeBottomRight, base, sizingRect{100, 100, 725, 1100}},
 	} {
-		if got := proportionalRect(tc.rect, tc.edge, 400, tc.dpi, 1920, 1000); got != tc.want {
+		if got := sizedRect(tc.rect, tc.edge, tc.ctx); got != tc.want {
 			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
 }
 
+func TestDragScale(t *testing.T) {
+	for _, tc := range []struct {
+		width, logicalWidth float64
+		want                int
+	}{{250, 250, 100}, {315, 250, 126}, {100, 250, 80}, {1200, 250, 400}} {
+		if got := dragScale(tc.width, tc.logicalWidth); got != tc.want {
+			t.Errorf("dragScale(%v, %v) = %d, want %d", tc.width, tc.logicalWidth, got, tc.want)
+		}
+	}
+}
+
 func TestSettingsWidthFor(t *testing.T) {
-	for width, want := range map[int]int{200: 320, 250: 320, 312: 399, 375: 480, 1000: 480} {
-		if got := settingsWidthFor(width); got != want {
-			t.Errorf("settingsWidthFor(%d) = %d, want %d", width, got, want)
+	for scale, want := range map[int]int{80: 320, 100: 320, 125: 400, 150: 480, 400: 480} {
+		if got := settingsWidthFor(scale); got != want {
+			t.Errorf("settingsWidthFor(%d) = %d, want %d", scale, got, want)
 		}
 	}
 }

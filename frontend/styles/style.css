@@ -99,13 +99,20 @@ code {
   font-size: .68rem;
   line-height: 1.2;
   opacity: 0;
-  pointer-events: none;
+  visibility: hidden;
+  cursor: pointer;
   transform: translate(-50%, -3px);
-  transition: opacity .12s ease, transform .12s ease;
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+  --wails-draggable: no-drag;
+}
+
+.window-size-indicator:disabled {
+  pointer-events: none;
 }
 
 .window-size-indicator.is-visible {
   opacity: .95;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
 
@@ -1552,6 +1559,27 @@ button {
   z-index: 30;
 }
 
+
+.is-narrow .shell {
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+.is-narrow .titlebar {
+  margin-right: -8px;
+  margin-left: -8px;
+  padding-left: 6px;
+}
+
+.is-narrow .window-buttons>button,
+.is-narrow #settings-btn {
+  width: 30px;
+}
+
+.is-narrow .setup-provider-head {
+  align-items: flex-start;
+  flex-direction: column;
+}
 
 .setup-provider-actions button {
   padding: 3px 8px;

@@ -25,7 +25,6 @@ import {
   normalizeProviders,
   normalizeThreshold,
   normalizeWindowWidth,
-  windowScale,
   parseIntervalToSeconds,
   providerTypeLabel,
   providerVisibilityAction,
@@ -408,10 +407,7 @@ test('dot menu qualifies separate amounts when multiple limits exist', () => {
   assert.equal(rows[0].value, '0');
 });
 
-test('window scale follows the width within the supported range', () => {
-  assert.equal(windowScale(200), 0.8);
-  assert.equal(windowScale(250), 1);
-  assert.equal(windowScale(375), 1.5);
-  assert.equal(windowScale(1000), 4);
-  assert.equal(windowScale(1920), 1);
+test('UI scale accepts whole percentages in range and defaults invalid values', () => {
+  for (const value of [80, 100, 126, 400]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, value);
+  for (const value of [undefined, 0, 79, 401, 110.5, '200']) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 100);
 });

@@ -579,3 +579,24 @@ func TestSetProviderRefreshInterval(t *testing.T) {
 		}
 	}
 }
+
+func TestUIScaleValidationAndReset(t *testing.T) {
+	withIsolatedStores(t)
+	app := NewApp(nil, nil, nil, nil, nil, nil, nil)
+	resets := 0
+	app.SetResetUIScaleHandler(func() { resets++ })
+	for value, valid := range map[int]bool{79: false, 80: true, 126: true, 400: true, 401: false} {
+		if err := app.SetUIScale(value); (err == nil) != valid {
+			t.Fatalf("SetUIScale(%d): %v", value, err)
+		}
+		if got, err := app.GetSettings(); valid && (err != nil || got.UIScale != value) {
+			t.Fatalf("scale: %+v, %v", got, err)
+		}
+	}
+	if err := app.ResetUIScale(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := app.GetSettings(); err != nil || got.UIScale != 100 || resets != 1 {
+		t.Fatalf("reset: %+v, %v, resets=%d", got, err, resets)
+	}
+}

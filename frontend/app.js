@@ -2,7 +2,7 @@ import {
   parseIntervalToSeconds, normalizeConfig, VALID_THEMES,
   shouldCountFailure, shouldScheduleRetry, isExpectedSetupState,
   shouldKeepStaleData, retryDelay, providerVisibilityAction,
-  normalizeWindowWidth, windowScale, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
+  normalizeWindowWidth, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
   usageDetailRows,
 } from '/logic.mjs';
 import { createDropdown } from '/ui/dropdown.mjs';
@@ -994,8 +994,12 @@ function applyTheme(theme, persist = true) {
 }
 
 applyTheme(VALID_THEMES.has(config.theme) ? config.theme : 'system');
+let uiScale = config.uiScale / 100;
+let scalingLogicalWidth = 0;
 function applyWindowScale() {
-  document.body.style.zoom = windowScale(window.innerWidth);
+  if (scalingLogicalWidth) uiScale = window.innerWidth / scalingLogicalWidth;
+  document.body.style.zoom = uiScale;
+  document.documentElement.classList.toggle('is-narrow', window.innerWidth / uiScale <= 230);
 }
 applyWindowScale();
 
@@ -1143,7 +1147,7 @@ function requestWindowResize() {
   resizeTimer = requestAnimationFrame(() => {
     const shell = document.querySelector('.shell');
     if (!shell) return;
-    const scale = windowScale(window.innerWidth);
+    const scale = uiScale;
     const shellTop = shell.getBoundingClientRect().top;
     const children = [...shell.children].filter(child =>
       child.id !== 'window-size-indicator' && child.getClientRects().length);
@@ -1175,19 +1179,51 @@ try {
 }
 
 let widthSaveTimer = null;
-let widthIndicatorTimer = null;
+let indicatorTimer = null;
+let windowSizing = false;
 let lastObservedWidth = window.innerWidth;
-const widthIndicator = document.getElementById('window-size-indicator');
+const sizeIndicator = document.getElementById('window-size-indicator');
+
+function hideSizeIndicator() {
+  if (sizeIndicator.matches(':hover')) {
+    indicatorTimer = setTimeout(hideSizeIndicator, 500);
+    return;
+  }
+  sizeIndicator.classList.remove('is-visible');
+}
+
+function showSizeIndicator() {
+  const scaling = scalingLogicalWidth > 0 || !windowSizing;
+  sizeIndicator.textContent = scaling
+    ? `${Math.round(uiScale * 100)}%` : `${Math.round(window.innerWidth)} px`;
+  sizeIndicator.disabled = !scaling;
+  sizeIndicator.classList.add('is-visible');
+  clearTimeout(indicatorTimer);
+  indicatorTimer = setTimeout(hideSizeIndicator, 3000);
+}
+
+sizeIndicator.addEventListener('click', () => {
+  sizeIndicator.blur();
+  rpc('ResetUIScale').catch(error => console.warn('Failed to reset the UI scale:', error));
+});
+
+wails.Events.On('aigauge:window-sizing', event => {
+  const update = event.data || event;
+  const wasWidthOnly = windowSizing && !scalingLogicalWidth;
+  windowSizing = update.active;
+  scalingLogicalWidth = update.logicalWidth;
+  if (!update.active) uiScale = update.scale / 100;
+  applyWindowScale();
+  requestWindowResize();
+  if (update.active || !wasWidthOnly) showSizeIndicator();
+});
 window.addEventListener('resize', () => {
   applyWindowScale();
   requestWindowResize();
   const width = normalizeWindowWidth(window.innerWidth);
   if (width === normalizeWindowWidth(lastObservedWidth)) return;
   lastObservedWidth = window.innerWidth;
-  widthIndicator.textContent = `${Math.round(windowScale(width) * 100)}%`;
-  widthIndicator.classList.add('is-visible');
-  clearTimeout(widthIndicatorTimer);
-  widthIndicatorTimer = setTimeout(() => widthIndicator.classList.remove('is-visible'), 700);
+  if (windowSizing) showSizeIndicator();
   if (width === config.windowWidth) return;
   config.windowWidth = width;
   clearTimeout(widthSaveTimer);
