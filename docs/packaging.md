@@ -11,7 +11,7 @@ it: `ai-gauge.exe` is also uploaded to GitHub Releases as the portable executabl
 embedded resource that file has no icon at all in Explorer/the taskbar.
 
 `.\build.ps1 checks` also creates a local MSIX and verifies that its package name and staged
-manifest version match the requested version (local builds default to `0.0.0`). Local packages use
+manifest version match the requested version (local builds default to the version in `VERSION`). Local packages use
 an explicit suffix such as `dist/ai-gauge_0.2.4.0_x64_local.msix`; the release workflow alone
 produces the canonical `ai-gauge_0.2.4.0_x64.msix` asset. The versioned local package remains in
 `dist/` for inspection. Remove generated packaging output explicitly when it is no longer needed:
@@ -26,8 +26,8 @@ Build a local MSIX package directly with:
 .\build.ps1 package
 ```
 
-Release tags are the application version source of truth. For example, `v0.2.1` becomes the four-part
-MSIX version `0.2.1.0`; pass the same tag to `build.ps1 -Version` for a matching local package. The staging directory is `dist/staging/`; the generated package is written
+The `VERSION` file is the application version source of truth. For example, `0.2.1` becomes the release
+tag `v0.2.1` and the four-part MSIX version `0.2.1.0`; pass `build.ps1 -Version` to override it locally. The staging directory is `dist/staging/`; the generated package is written
 to `dist/` and ignored by Git.
 
 The packaging script locates `makeappx.exe` from the Windows SDK. If it is not on `PATH`, pass its
@@ -36,12 +36,16 @@ creating a locally signed package.
 
 ## Releases
 
-Releases are triggered by pushing a stable `vX.Y.Z` tag:
+Each release is a pull request that changes two things:
 
-```powershell
-git tag v0.6.2
-git push origin v0.6.2
-```
+1. `VERSION`: the new `X.Y.Z` version
+2. `ReleaseNotes` in `hack/msstore/submission-overrides.yaml`: the Store release notes for that version
+
+The pull request checks fail when only one of them changes, when the version does not increase, or when
+it is already released. Merging the pull request starts the release. Do not push `v*` tags by hand: the
+workflow creates the tag, and it skips a version whose tag already exists on another commit.
+
+If a job fails, rerun the failed jobs of that workflow run.
 
 The `Release` GitHub Actions workflow (`.github/workflows/release.yml`) builds the MSIX and the
 standalone portable executable (`ai-gauge_<version>_x64.exe`). It attaches the executable and its

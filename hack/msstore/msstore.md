@@ -6,16 +6,13 @@ This document covers Microsoft Store publication, Partner Center configuration, 
 
 ## 1. Publishing Workflow Overview
 
-When a stable release tag (e.g. `v0.6.2`) is pushed to GitHub, the Release workflow (`.github/workflows/release.yml`) builds the application, creates a GitHub Release, and publishes the package to Microsoft Store via the Microsoft Store Developer CLI (`msstore`).
+When a pull request that changes `VERSION` is merged into `main`, the Release workflow (`.github/workflows/release.yml`) builds the application, creates the tag and GitHub Release, and publishes the package to Microsoft Store via the Microsoft Store Developer CLI (`msstore`).
 
-### Release Tag Format
-- Stable tags follow semantic versioning: `vX.Y.Z` (e.g. `v0.6.2`).
-- The four-part MSIX package version is derived from the release tag (e.g. `0.6.2.0`).
+### Version Format
+- `VERSION` holds a semantic version: `X.Y.Z` (e.g. `0.6.2`).
+- The release tag (`v0.6.2`) and the four-part MSIX package version (`0.6.2.0`) are derived from it.
 
-```powershell
-git tag v0.6.2
-git push origin v0.6.2
-```
+See [`docs/packaging.md`](../../docs/packaging.md#releases) for the release steps.
 
 ---
 
