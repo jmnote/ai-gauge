@@ -2,8 +2,9 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -13,20 +14,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  package:
-    runs-on: windows-latest
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
-      - name: Validate release tag
-        shell: pwsh
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
+      - name: Plan release from VERSION
+        id: plan
         run: |
-          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') {
-            throw "Release tags must use the stable vX.Y.Z format: $env:RELEASE_TAG"
-          }
+          set -o pipefail
+          node hack/release.mjs plan | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  package:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
 
       - name: Set up Go
         uses: actions/setup-go@v7
@@ -61,9 +71,9 @@ jobs:
           go vet ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build MSIX from release tag
+      - name: Build MSIX
         shell: pwsh
-        run: .\build.ps1 -Task package -Architecture x64 -Version "${{ github.ref_name }}" -ReleaseArtifact
+        run: .\build.ps1 -Task package -Architecture x64 -Version "${{ needs.version.outputs.tag }}" -ReleaseArtifact
 
       - name: Copy portable executable
         shell: pwsh
@@ -120,7 +130,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: package
+    needs: [version, package]
     runs-on: windows-latest
     outputs:
       # The executable this release publishes; the winget job submits exactly it.
@@ -139,7 +149,7 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
         shell: bash
         run: |
           tag="$RELEASE_TAG"
@@ -187,7 +197,7 @@ jobs:
           fi
 
   winget:
-    needs: release
+    needs: [version, release]
     runs-on: windows-latest
     steps:
       - name: Submit the release to winget
@@ -196,7 +206,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
           RELEASE_EXE: ${{ needs.release.outputs.exe }}
         run: |
           $id = 'jmnote.ai-gauge'
@@ -224,7 +234,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   publish:
-    needs: package
+    needs: [package, release]
     runs-on: windows-latest
     steps:
       - name: Check out repository

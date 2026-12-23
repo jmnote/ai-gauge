@@ -42,7 +42,7 @@ Before submitting changes, run:
 ```powershell
 gofmt -w main.go internal
 go test ./...
-node --test "frontend/*.test.mjs"
+node --test "frontend/*.test.mjs" "hack/*.test.mjs"
 git diff --check
 ```
 

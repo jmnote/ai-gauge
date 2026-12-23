@@ -39,6 +39,10 @@ function Resolve-Version {
     return $res.Trim()
 }
 
+if ([string]::IsNullOrWhiteSpace($Version) -and $Task -in @("build", "package", "screenshot")) {
+    $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot "VERSION") -Raw).Trim()
+}
+
 switch ($Task) {
     "run"   { Start-Process -FilePath "go" -ArgumentList "run ." -WorkingDirectory (Get-Location) -WindowStyle Hidden }
     "kill"  {
@@ -58,7 +62,7 @@ switch ($Task) {
         # The frontend's pure rules (frontend/logic.mjs) - notably which
         # provider states may be counted as failures. node's built-in runner,
         # so this needs no test framework or browser stand-in.
-        node --test "frontend/*.test.mjs"
+        node --test "frontend/*.test.mjs" "hack/*.test.mjs"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     "logo" {
@@ -67,9 +71,6 @@ switch ($Task) {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     "build" {
-        if ([string]::IsNullOrWhiteSpace($Version)) {
-            $Version = "0.0.0"
-        }
         $Version = Resolve-Version -Requested $Version
         if (-not $SkipWindowsResources) {
             & $PSCommandPath -Task logo
@@ -120,7 +121,7 @@ switch ($Task) {
         go test ./...
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-        node --test "frontend/*.test.mjs"
+        node --test "frontend/*.test.mjs" "hack/*.test.mjs"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         go vet ./...
