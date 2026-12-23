@@ -1960,4 +1960,4 @@ body { overflow: hidden; }
 .setup-screen { flex-shrink: 0; }
 .settings-body { overflow: auto; scrollbar-gutter: stable; }
 .settings-shell { min-width: 300px; }
-.scale-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; }
+.scale-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; color: var(--muted); }

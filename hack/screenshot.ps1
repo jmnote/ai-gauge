@@ -3,7 +3,11 @@ param(
     [string]$OutputDirectory = "",
     [int]$WaitSeconds = 15,
     [int]$RenderWaitSeconds = 20,
-    [int]$ThemeSwitchWaitMilliseconds = 300
+    [int]$ThemeSwitchWaitMilliseconds = 300,
+    [ValidateSet(100, 125, 150)]
+    [int]$UIScale = 100,
+    [ValidateRange(200, 600)]
+    [int]$WindowWidth = 250
 )
 
 $ErrorActionPreference = "Stop"
@@ -194,8 +198,27 @@ function Invoke-ThemeButton([IntPtr]$SettingsHandle, [string]$Name) {
     if ($null -ne $document) { $document.SetFocus() }
 }
 
-$process = Start-Process -FilePath $Executable -ArgumentList @("--settings") -PassThru
+function Set-JsonNumber([string]$Json, [string]$Name, [int]$Value) {
+    $pattern = '"' + $Name + '"\s*:\s*[^,}\r\n]+'
+    if ([regex]::IsMatch($Json, $pattern)) {
+        return [regex]::Replace($Json, $pattern, ('"' + $Name + '": ' + $Value))
+    }
+    return ([regex]'\{').Replace($Json, ('{"' + $Name + '": ' + $Value + ','), 1)
+}
+
+if (Get-Process -Name "ai-gauge", "aigauge" -ErrorAction SilentlyContinue) {
+    throw "AI Gauge is already running. Exit it before capturing screenshots."
+}
+$settingsPath = Join-Path $env:APPDATA "aigauge\settings.json"
+if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) { throw "Settings not found: $settingsPath" }
+$originalSettings = [System.IO.File]::ReadAllBytes($settingsPath)
+$process = $null
 try {
+    $json = [System.Text.Encoding]::UTF8.GetString($originalSettings)
+    $json = Set-JsonNumber $json "uiScale" $UIScale
+    $json = Set-JsonNumber $json "windowWidth" $WindowWidth
+    [System.IO.File]::WriteAllText($settingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    $process = Start-Process -FilePath $Executable -ArgumentList @("--settings") -PassThru
     $mainHandle = Wait-Window $process "AI Gauge"
     $settingsHandle = Wait-Window $process "AI Gauge - Settings"
     Start-Sleep -Seconds $RenderWaitSeconds
@@ -206,5 +229,9 @@ try {
         Save-WindowCapture $settingsHandle "aigauge-settings-$theme.png"
     }
 } finally {
-    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+    if ($null -ne $process -and -not $process.HasExited) {
+        Stop-Process -Id $process.Id -Force
+        $process.WaitForExit()
+    }
+    [System.IO.File]::WriteAllBytes($settingsPath, $originalSettings)
 }
