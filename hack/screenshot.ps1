@@ -3,7 +3,11 @@ param(
     [string]$OutputDirectory = "",
     [int]$WaitSeconds = 15,
     [int]$RenderWaitSeconds = 20,
-    [int]$ThemeSwitchWaitMilliseconds = 300
+    [int]$ThemeSwitchWaitMilliseconds = 300,
+    [ValidateRange(100, 200)]
+    [int]$UIScale = 100,
+    [ValidateRange(200, 1000)]
+    [int]$WindowWidth = 250
 )
 
 $ErrorActionPreference = "Stop"
@@ -165,8 +169,8 @@ function Save-WindowCapture([IntPtr]$Handle, [string]$Name) {
 }
 
 # Invoke-ThemeButton presses a Settings theme button (aria-label Light/Dark),
-# which also saves that theme as the user's preference. aria-pressed makes it
-# a UIA toggle button, so it exposes TogglePattern rather than InvokePattern.
+# which also saves that theme as the user's preference. WebView versions may
+# expose the button as either a toggle or an ordinary invokable button.
 # Toggling also focuses the button, so focus then moves to the page itself to
 # keep the button's focus ring out of the capture.
 function Invoke-ThemeButton([IntPtr]$SettingsHandle, [string]$Name) {
@@ -181,14 +185,40 @@ function Invoke-ThemeButton([IntPtr]$SettingsHandle, [string]$Name) {
         if ($null -eq $button) { Start-Sleep -Milliseconds 250 }
     } while ($null -eq $button -and (Get-Date) -lt $deadline)
     if ($null -eq $button) { throw "Settings '$Name' theme button was not found within $WaitSeconds seconds." }
-    $button.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $pattern = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Toggle()
+    } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Invoke()
+    } else {
+        throw "Settings '$Name' theme button has no supported automation pattern."
+    }
     $document = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)))
     if ($null -ne $document) { $document.SetFocus() }
 }
 
-$process = Start-Process -FilePath $Executable -ArgumentList @("--settings") -PassThru
+function Set-JsonNumber([string]$Json, [string]$Name, [int]$Value) {
+    $pattern = '"' + $Name + '"\s*:\s*[^,}\r\n]+'
+    if ([regex]::IsMatch($Json, $pattern)) {
+        return [regex]::Replace($Json, $pattern, ('"' + $Name + '": ' + $Value))
+    }
+    return ([regex]'\{').Replace($Json, ('{"' + $Name + '": ' + $Value + ','), 1)
+}
+
+if (Get-Process -Name "ai-gauge", "aigauge" -ErrorAction SilentlyContinue) {
+    throw "AI Gauge is already running. Exit it before capturing screenshots."
+}
+$settingsPath = Join-Path $env:APPDATA "aigauge\settings.json"
+if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) { throw "Settings not found: $settingsPath" }
+$originalSettings = [System.IO.File]::ReadAllBytes($settingsPath)
+$process = $null
 try {
+    $json = [System.Text.Encoding]::UTF8.GetString($originalSettings)
+    $json = Set-JsonNumber $json "uiScale" $UIScale
+    $json = Set-JsonNumber $json "windowWidth" $WindowWidth
+    [System.IO.File]::WriteAllText($settingsPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+    $process = Start-Process -FilePath $Executable -ArgumentList @("--settings") -PassThru
     $mainHandle = Wait-Window $process "AI Gauge"
     $settingsHandle = Wait-Window $process "AI Gauge - Settings"
     Start-Sleep -Seconds $RenderWaitSeconds
@@ -199,5 +229,9 @@ try {
         Save-WindowCapture $settingsHandle "aigauge-settings-$theme.png"
     }
 } finally {
-    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+    if ($null -ne $process -and -not $process.HasExited) {
+        Stop-Process -Id $process.Id -Force
+        $process.WaitForExit()
+    }
+    [System.IO.File]::WriteAllBytes($settingsPath, $originalSettings)
 }

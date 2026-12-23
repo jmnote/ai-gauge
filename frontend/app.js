@@ -994,6 +994,14 @@ function applyTheme(theme, persist = true) {
 }
 
 applyTheme(VALID_THEMES.has(config.theme) ? config.theme : 'system');
+let uiScale = config.uiScale / 100;
+let scalingLogicalWidth = 0;
+function applyWindowScale() {
+  if (scalingLogicalWidth) uiScale = window.innerWidth / scalingLogicalWidth;
+  document.body.style.zoom = uiScale;
+  document.documentElement.classList.toggle('is-narrow', window.innerWidth / uiScale <= 230);
+}
+applyWindowScale();
 
 systemTheme.addEventListener('change', () => {
   if (document.documentElement.dataset.theme === 'system') applyTheme('system', false);
@@ -1139,22 +1147,17 @@ function requestWindowResize() {
   resizeTimer = requestAnimationFrame(() => {
     const shell = document.querySelector('.shell');
     if (!shell) return;
-    // .shell is height:100% of the window (so the SetContentHeight call
-    // below can grow it later) - which means its own scrollHeight can never
-    // report less than the window's current height, only more. Content that
-    // shrinks (e.g. disabling a provider) would then never take effect: the
-    // measurement stays pinned to the old, larger height forever. Force the
-    // box to its natural content height for this one measurement, then
-    // restore the CSS-declared height immediately after.
-    const previousHeight = shell.style.height;
-    shell.style.height = 'auto';
-    let height = Math.ceil(shell.scrollHeight);
-    shell.style.height = previousHeight;
-    if (height > 0 && Math.abs(height - lastReportedHeight) >= 2) {
+    const scale = uiScale;
+    const shellTop = shell.getBoundingClientRect().top;
+    const children = [...shell.children].filter(child =>
+      child.id !== 'window-size-indicator' && child.getClientRects().length);
+    const bottom = Math.max(shellTop, ...children.map(child => child.getBoundingClientRect().bottom));
+    const height = Math.ceil((bottom - shellTop) / scale + shell.scrollTop
+      + parseFloat(getComputedStyle(shell).paddingBottom)) + 1;
+    const mismatch = !windowMaximized && Math.abs(window.innerHeight - height * scale) > 2 * scale;
+    if (height > 0 && (mismatch || Math.abs(height - lastReportedHeight) >= 2)) {
       lastReportedHeight = height;
-      // The backend preserves the window's current user-selected width and
-      // changes only its height to fit the reflowed content.
-      wails.Call.ByName('github.com/jmnote/ai-gauge/internal/app.App.SetContentHeight', height).catch(() => { });
+      rpc('SetContentHeight', height).catch(() => { });
     }
   });
 }
@@ -1163,6 +1166,9 @@ const resizeObserver = new ResizeObserver(() => {
   requestWindowResize();
 });
 resizeObserver.observe(document.querySelector('.shell'));
+resizeObserver.observe(document.querySelector('.usage-sections'));
+resizeObserver.observe(document.getElementById('setup-screen'));
+resizeObserver.observe(document.querySelector('.shell > .titlebar'));
 
 // Restore width before starting provider rendering so text wraps and content
 // height are measured against the user's chosen size from the outset.
@@ -1172,24 +1178,72 @@ try {
   console.warn('Unable to restore the saved window width:', error);
 }
 
-let widthSaveTimer = null;
-let widthIndicatorTimer = null;
+let indicatorTimer = null;
+let windowSizing = false;
+let resettingWidth = false;
+let windowMaximized = false;
 let lastObservedWidth = window.innerWidth;
-const widthIndicator = document.getElementById('window-size-indicator');
+const sizeIndicator = document.getElementById('window-size-indicator');
+
+function hideSizeIndicator() {
+  if (sizeIndicator.matches(':hover')) {
+    indicatorTimer = setTimeout(hideSizeIndicator, 500);
+    return;
+  }
+  sizeIndicator.classList.remove('is-visible');
+}
+
+let indicatorShowsScale = false;
+function showSizeIndicator(scaling) {
+  indicatorShowsScale = scaling;
+  sizeIndicator.textContent = scaling
+    ? `${Math.round(uiScale * 100)}%` : `${Math.round(window.innerWidth)} px`;
+  sizeIndicator.title = scaling ? 'Reset to 100%' : 'Reset to default width';
+  sizeIndicator.classList.add('is-visible');
+  clearTimeout(indicatorTimer);
+  indicatorTimer = setTimeout(hideSizeIndicator, 3000);
+}
+
+sizeIndicator.addEventListener('click', () => {
+  sizeIndicator.blur();
+  if (indicatorShowsScale) {
+    rpc('ResetUIScale').catch(error => console.warn('Failed to reset the UI scale:', error));
+  } else {
+    resettingWidth = true;
+    rpc('ResetWindowWidth')
+      .catch(error => console.warn('Failed to reset the window width:', error))
+      .finally(() => setTimeout(() => { resettingWidth = false; }, 300));
+  }
+});
+
+document.querySelector('.shell > .titlebar').addEventListener('dblclick', event => {
+  if (event.button !== 0 || event.target.closest('button')) return;
+  rpc('ToggleMaximize').catch(error => console.warn('Failed to resize the window:', error));
+});
+
+wails.Events.On('aigauge:window-sizing', event => {
+  const update = event.data || event;
+  const wasWidthOnly = windowSizing && !scalingLogicalWidth;
+  windowSizing = update.active;
+  scalingLogicalWidth = update.logicalWidth;
+  if (!update.active) uiScale = update.scale / 100;
+  applyWindowScale();
+  requestWindowResize();
+  windowMaximized = update.maximized;
+  if (windowMaximized || update.restored) {
+    clearTimeout(indicatorTimer);
+    sizeIndicator.classList.remove('is-visible');
+    return;
+  }
+  if (update.active || !wasWidthOnly) showSizeIndicator(!update.active || scalingLogicalWidth > 0);
+});
 window.addEventListener('resize', () => {
+  applyWindowScale();
+  requestWindowResize();
   const width = normalizeWindowWidth(window.innerWidth);
   if (width === normalizeWindowWidth(lastObservedWidth)) return;
   lastObservedWidth = window.innerWidth;
-  widthIndicator.textContent = `${width} px`;
-  widthIndicator.classList.add('is-visible');
-  clearTimeout(widthIndicatorTimer);
-  widthIndicatorTimer = setTimeout(() => widthIndicator.classList.remove('is-visible'), 700);
-  if (width === config.windowWidth) return;
-  config.windowWidth = width;
-  clearTimeout(widthSaveTimer);
-  widthSaveTimer = setTimeout(() => {
-    rpc('SetSavedWindowWidth', width).catch(error => console.warn('Failed to save window width:', error));
-  }, 250);
+  if (windowSizing || resettingWidth) showSizeIndicator(scalingLogicalWidth > 0);
 });
 
 syncProviderCards();

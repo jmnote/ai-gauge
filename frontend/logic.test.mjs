@@ -97,7 +97,7 @@ test('normalizeConfig falls back to DEFAULT_CONFIG when defaultConfig is omitted
 test('window width is restored within the supported range', () => {
   assert.equal(normalizeWindowWidth(320), 320);
   assert.equal(normalizeWindowWidth(100), 200);
-  assert.equal(normalizeWindowWidth(900), 600);
+  assert.equal(normalizeWindowWidth(1200), 1000);
   assert.equal(normalizeWindowWidth('invalid'), DEFAULT_WINDOW_WIDTH);
 });
 
@@ -405,4 +405,9 @@ test('dot menu qualifies separate amounts when multiple limits exist', () => {
     'Premium mo Used', 'Premium mo Limit', 'Premium mo Remaining',
   ]);
   assert.equal(rows[0].value, '0');
+});
+
+test('UI scale accepts whole percentages in range and defaults invalid values', () => {
+  for (const value of [100, 126, 200]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, value);
+  for (const value of [undefined, 0, 80, 99, 201, 110.5, '200']) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 100);
 });

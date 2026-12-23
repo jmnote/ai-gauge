@@ -43,9 +43,15 @@ type Thresholds struct {
 }
 
 // Settings is the complete set of user preferences persisted by AI Gauge.
+const (
+	MinUIScale = 100
+	MaxUIScale = 200
+)
+
 type Settings struct {
 	Providers      []ProviderInstance `json:"providers"`
 	WindowWidth    int                `json:"windowWidth"`
+	UIScale        int                `json:"uiScale"`
 	Theme          string             `json:"theme"`
 	Thresholds     Thresholds         `json:"thresholds"`
 	HotkeyShortcut string             `json:"hotkeyShortcut"`
@@ -101,6 +107,7 @@ func Default() Settings {
 	return Settings{
 		Providers:   nil,
 		WindowWidth: 250,
+		UIScale:     100,
 		Theme:       "system",
 		Thresholds: Thresholds{
 			Warning:  Threshold{Enabled: true, Value: 50},

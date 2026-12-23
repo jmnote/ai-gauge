@@ -107,13 +107,7 @@ function resizeToContent() {
     settingsResizeFrame = 0;
     const shell = document.querySelector('.settings-shell');
     if (!shell) return;
-    // The shell fills the current WebView, so its measured height can stay
-    // pinned to the old window size when content shrinks. Temporarily measure
-    // its natural height so both adding and removing providers are reflected.
-    const previousHeight = shell.style.height;
-    shell.style.height = 'auto';
-    const height = Math.ceil(shell.scrollHeight);
-    shell.style.height = previousHeight;
+    const height = Math.ceil(shell.getBoundingClientRect().height) + 1;
     if (height > 0 && Math.abs(height - lastSettingsHeight) >= 2) {
       lastSettingsHeight = height;
       rpc('SetSettingsContentHeight', height).catch(() => { });

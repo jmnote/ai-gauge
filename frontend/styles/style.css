@@ -86,7 +86,7 @@ code {
 
 .window-size-indicator {
   position: fixed;
-  top: 8px;
+  top: 36px;
   left: 50%;
   right: auto;
   bottom: auto;
@@ -99,13 +99,16 @@ code {
   font-size: .68rem;
   line-height: 1.2;
   opacity: 0;
-  pointer-events: none;
+  visibility: hidden;
+  cursor: pointer;
   transform: translate(-50%, -3px);
-  transition: opacity .12s ease, transform .12s ease;
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+  --wails-draggable: no-drag;
 }
 
 .window-size-indicator.is-visible {
   opacity: .95;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
 
@@ -454,6 +457,7 @@ button {
 }
 
 .usage-sections {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
 }
@@ -587,7 +591,7 @@ button {
 .inline-reset {
   overflow: hidden;
   color: var(--subtle);
-  font-size: .62rem;
+  font-size: .68rem;
   font-weight: 400;
   line-height: 1.2;
   opacity: .8;
@@ -1552,43 +1556,25 @@ button {
 }
 
 
-@media (max-width: 230px) {
-  .shell {
-    padding-right: 8px;
-    padding-left: 8px;
-  }
+.is-narrow .shell {
+  padding-right: 8px;
+  padding-left: 8px;
+}
 
-  .titlebar {
-    margin-right: -8px;
-    margin-left: -8px;
-    padding-left: 6px;
-  }
+.is-narrow .titlebar {
+  margin-right: -8px;
+  margin-left: -8px;
+  padding-left: 6px;
+}
 
-  .window-buttons>button,
-  #settings-btn {
-    width: 30px;
-  }
+.is-narrow .window-buttons>button,
+.is-narrow #settings-btn {
+  width: 30px;
+}
 
-  .settings-form {
-    padding-right: 10px;
-    padding-left: 10px;
-  }
-
-  .refresh-setting-row,
-  .theme-setting-row,
-  .hotkey-setting-row,
-  .setup-provider-head {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .refresh-setting-row select {
-    min-width: 0;
-  }
-
-  .hotkey-setting-row select {
-    min-width: 0;
-  }
+.is-narrow .setup-provider-head {
+  align-items: flex-start;
+  flex-direction: column;
 }
 
 .setup-provider-actions button {
@@ -1953,3 +1939,9 @@ button {
     animation: none;
   }
 }
+
+body { overflow: hidden; }
+.shell { min-width: 200px; overflow: auto; scrollbar-gutter: stable; }
+.setup-screen { flex-shrink: 0; }
+.settings-body { overflow: auto; scrollbar-gutter: stable; zoom: calc(14 / 12); }
+.settings-shell { min-width: 300px; }

@@ -160,9 +160,9 @@ func TestAppSetWindowWidth(t *testing.T) {
 		t.Errorf("Minimum width = %d, want 200", capturedWidth)
 	}
 
-	app.SetWindowWidth(900)
-	if capturedWidth != 600 {
-		t.Errorf("Maximum width = %d, want 600", capturedWidth)
+	app.SetWindowWidth(1200)
+	if capturedWidth != 1000 {
+		t.Errorf("Maximum width = %d, want 1000", capturedWidth)
 	}
 }
 
@@ -576,6 +576,31 @@ func TestSetProviderRefreshInterval(t *testing.T) {
 	for _, invalidInterval := range []int{-5, 0, config.MaxRefreshInterval + 1, 7200} {
 		if err := app.SetProviderRefreshInterval(instance.ID, invalidInterval); err == nil {
 			t.Errorf("SetProviderRefreshInterval(%d) error = nil, want error", invalidInterval)
+		}
+	}
+}
+
+func TestSaveWindowLayout(t *testing.T) {
+	withIsolatedStores(t)
+	app := NewApp(nil, nil, nil, nil, nil, nil, nil)
+	for _, tc := range []struct {
+		width, scale int
+		valid        bool
+	}{
+		{250, 100, true}, {316, 149, true}, {1000, 200, true},
+		{250, 99, false}, {250, 201, false}, {199, 100, false}, {1001, 100, false},
+	} {
+		before, _ := app.GetSettings()
+		if err := app.SaveWindowLayout(tc.width, tc.scale); (err == nil) != tc.valid {
+			t.Fatalf("SaveWindowLayout(%d, %d): %v", tc.width, tc.scale, err)
+		}
+		want := before
+		if tc.valid {
+			want.WindowWidth, want.UIScale = tc.width, tc.scale
+		}
+		got, err := app.GetSettings()
+		if err != nil || got.WindowWidth != want.WindowWidth || got.UIScale != want.UIScale {
+			t.Fatalf("layout: %+v, %v, want %+v", got, err, want)
 		}
 	}
 }

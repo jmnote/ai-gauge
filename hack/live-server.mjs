@@ -111,7 +111,7 @@ export const Call = {
       mockSettings.startupMode = args[0] || 'off';
       return null;
     }
-    if (name.endsWith('SetTheme') || name.endsWith('SetSavedWindowWidth') ||
+    if (name.endsWith('SetTheme') || name.endsWith('SaveWindowLayout') ||
         name.endsWith('SetThresholds') || name.endsWith('SetHotkeyShortcut') ||
         name.endsWith('SetProviderRefreshInterval') || name.endsWith('SetProviderOrder')) return null;
     if (name.endsWith('AddProviderInstance') || name.endsWith('RemoveProviderInstance')) return null;
