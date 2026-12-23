@@ -144,7 +144,13 @@ func (rt *runtime) resizeWindowLocked(width int) {
 	if width == currentWidth && height == currentHeight {
 		return
 	}
+	x, y := rt.window.Position()
 	rt.window.SetSize(width, height)
+	if screen, err := rt.window.GetScreen(); err == nil && screen != nil {
+		if anchored := anchoredX(x, currentWidth, width, screen.WorkArea.X, screen.WorkArea.Width); anchored != x {
+			rt.window.SetPosition(anchored, y)
+		}
+	}
 	rt.clampWindow()
 }
 

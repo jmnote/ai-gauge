@@ -43,3 +43,20 @@ func TestDragScale(t *testing.T) {
 		}
 	}
 }
+
+func TestAnchoredX(t *testing.T) {
+	for _, tc := range []struct {
+		name                  string
+		x, oldWidth, newWidth int
+		want                  int
+	}{
+		{"right edge stays docked", 1500, 420, 250, 1670},
+		{"free window keeps left", 800, 420, 250, 800},
+		{"left edge stays docked", 0, 420, 250, 0},
+		{"full width keeps left", 0, 1920, 250, 0},
+	} {
+		if got := anchoredX(tc.x, tc.oldWidth, tc.newWidth, 0, 1920); got != tc.want {
+			t.Errorf("%s: got %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}

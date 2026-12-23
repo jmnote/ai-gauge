@@ -2,7 +2,7 @@ import {
   parseIntervalToSeconds, normalizeConfig, VALID_THEMES,
   shouldCountFailure, shouldScheduleRetry, isExpectedSetupState,
   shouldKeepStaleData, retryDelay, providerVisibilityAction,
-  normalizeWindowWidth, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
+  DEFAULT_WINDOW_WIDTH, normalizeWindowWidth, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
   usageDetailRows,
 } from '/logic.mjs';
 import { createDropdown } from '/ui/dropdown.mjs';
@@ -1181,6 +1181,7 @@ try {
 let widthSaveTimer = null;
 let indicatorTimer = null;
 let windowSizing = false;
+let resettingWidth = false;
 let lastObservedWidth = window.innerWidth;
 const sizeIndicator = document.getElementById('window-size-indicator');
 
@@ -1192,11 +1193,12 @@ function hideSizeIndicator() {
   sizeIndicator.classList.remove('is-visible');
 }
 
-function showSizeIndicator() {
-  const scaling = scalingLogicalWidth > 0 || !windowSizing;
+let indicatorShowsScale = false;
+function showSizeIndicator(scaling) {
+  indicatorShowsScale = scaling;
   sizeIndicator.textContent = scaling
     ? `${Math.round(uiScale * 100)}%` : `${Math.round(window.innerWidth)} px`;
-  sizeIndicator.disabled = !scaling;
+  sizeIndicator.title = scaling ? 'Reset to 100%' : 'Reset to default width';
   sizeIndicator.classList.add('is-visible');
   clearTimeout(indicatorTimer);
   indicatorTimer = setTimeout(hideSizeIndicator, 3000);
@@ -1204,7 +1206,14 @@ function showSizeIndicator() {
 
 sizeIndicator.addEventListener('click', () => {
   sizeIndicator.blur();
-  rpc('ResetUIScale').catch(error => console.warn('Failed to reset the UI scale:', error));
+  if (indicatorShowsScale) {
+    rpc('ResetUIScale').catch(error => console.warn('Failed to reset the UI scale:', error));
+  } else {
+    resettingWidth = true;
+    rpc('SetWindowWidth', Math.round(DEFAULT_WINDOW_WIDTH * uiScale))
+      .catch(error => console.warn('Failed to reset the window width:', error))
+      .finally(() => setTimeout(() => { resettingWidth = false; }, 300));
+  }
 });
 
 wails.Events.On('aigauge:window-sizing', event => {
@@ -1215,7 +1224,7 @@ wails.Events.On('aigauge:window-sizing', event => {
   if (!update.active) uiScale = update.scale / 100;
   applyWindowScale();
   requestWindowResize();
-  if (update.active || !wasWidthOnly) showSizeIndicator();
+  if (update.active || !wasWidthOnly) showSizeIndicator(!update.active || scalingLogicalWidth > 0);
 });
 window.addEventListener('resize', () => {
   applyWindowScale();
@@ -1223,7 +1232,7 @@ window.addEventListener('resize', () => {
   const width = normalizeWindowWidth(window.innerWidth);
   if (width === normalizeWindowWidth(lastObservedWidth)) return;
   lastObservedWidth = window.innerWidth;
-  if (windowSizing) showSizeIndicator();
+  if (windowSizing || resettingWidth) showSizeIndicator(scalingLogicalWidth > 0);
   if (width === config.windowWidth) return;
   config.windowWidth = width;
   clearTimeout(widthSaveTimer);

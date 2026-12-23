@@ -61,6 +61,14 @@ func scaledHeight(contentHeight, scale, workHeight int) int {
 	return height
 }
 
+func anchoredX(x, oldWidth, newWidth, origin, extent int) int {
+	touchesRight := x+oldWidth >= origin+extent-1
+	if touchesRight && x > origin {
+		return x + oldWidth - newWidth
+	}
+	return x
+}
+
 func dragScale(width, logicalWidth float64) int {
 	return max(config.MinUIScale, min(int(math.Round(width/logicalWidth*100)), config.MaxUIScale))
 }

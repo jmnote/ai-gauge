@@ -106,10 +106,6 @@ code {
   --wails-draggable: no-drag;
 }
 
-.window-size-indicator:disabled {
-  pointer-events: none;
-}
-
 .window-size-indicator.is-visible {
   opacity: .95;
   visibility: visible;
