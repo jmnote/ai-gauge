@@ -7,10 +7,8 @@ import (
 )
 
 const (
-	minLogicalWidth   = 200
-	maxLogicalWidth   = 600
-	baseSettingsWidth = 320
-	maxSettingsWidth  = 480
+	minLogicalWidth = 200
+	maxLogicalWidth = 600
 )
 
 type sizingEdge int
@@ -61,10 +59,6 @@ func scaledHeight(contentHeight, scale, workHeight int) int {
 		height = min(height, workHeight)
 	}
 	return height
-}
-
-func settingsWidthFor(scale int) int {
-	return max(baseSettingsWidth, min(baseSettingsWidth*scale/100, maxSettingsWidth))
 }
 
 func dragScale(width, logicalWidth float64) int {

@@ -115,14 +115,6 @@ function resizeToContent() {
   });
 }
 
-function applySettingsScale() {
-  const width = window.innerWidth;
-  document.body.style.zoom = width >= 320 && width <= 480 ? width / 320 : 1;
-  resizeToContent();
-}
-applySettingsScale();
-window.addEventListener('resize', applySettingsScale);
-
 const settingsResizeObserver = new ResizeObserver(resizeToContent);
 settingsResizeObserver.observe(document.querySelector('.settings-shell'));
 window.addEventListener('load', resizeToContent);

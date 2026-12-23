@@ -43,6 +43,7 @@ const (
 	minWindowHeight     = 100
 	minWindowWidth      = 200
 	maxWindowWidth      = 1000
+	settingsWindowWidth = 400
 )
 
 func Run(frontendAssets fs.FS, icon []byte, startHidden, openSettings bool) error {
@@ -193,18 +194,6 @@ func (rt *runtime) finishSizing() {
 	_ = rt.appService.SetUIScale(scale)
 }
 
-func (rt *runtime) resizeSettingsWindow(scale int) {
-	rt.layoutMu.Lock()
-	defer rt.layoutMu.Unlock()
-	if rt.settingsWindow == nil {
-		return
-	}
-	width, height := rt.settingsWindow.Size()
-	if target := settingsWidthFor(scale); width > 0 && width != target {
-		rt.settingsWindow.SetSize(target, height)
-	}
-}
-
 // emitSettingsChanged broadcasts a settings update to every open window (main
 // and settings) so whichever one did not make the change re-renders from it,
 // replacing the previous design where each window's localStorage had to be
@@ -214,7 +203,6 @@ func (rt *runtime) emitSettingsChanged(settings config.Settings) {
 		return
 	}
 	rt.application.Event.Emit(settingsChangedEvent, settings)
-	rt.resizeSettingsWindow(settings.UIScale)
 }
 
 func (rt *runtime) setAlwaysOnTop(alwaysOnTop bool) {
@@ -293,19 +281,15 @@ func (rt *runtime) showSettingsWindow() {
 }
 
 func (rt *runtime) createSettingsWindow() {
-	width := baseSettingsWidth
-	if settings, err := rt.appService.GetSettings(); err == nil {
-		width = settingsWidthFor(settings.UIScale)
-	}
 	rt.settingsWindow = rt.application.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:            "settings",
 		Title:           "AI Gauge - Settings",
 		URL:             "/dialogs/settings.html",
-		Width:           width,
+		Width:           settingsWindowWidth,
 		Height:          560,
-		MinWidth:        baseSettingsWidth,
+		MinWidth:        settingsWindowWidth,
 		MinHeight:       300,
-		MaxWidth:        maxSettingsWidth,
+		MaxWidth:        settingsWindowWidth,
 		MaxHeight:       1600,
 		DisableResize:   true,
 		Frameless:       true,

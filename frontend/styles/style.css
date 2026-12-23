@@ -1947,5 +1947,5 @@ button {
 body { overflow: hidden; }
 .shell { min-width: 200px; overflow: auto; scrollbar-gutter: stable; }
 .setup-screen { flex-shrink: 0; }
-.settings-body { overflow: auto; scrollbar-gutter: stable; }
+.settings-body { overflow: auto; scrollbar-gutter: stable; zoom: calc(14 / 12); }
 .settings-shell { min-width: 300px; }

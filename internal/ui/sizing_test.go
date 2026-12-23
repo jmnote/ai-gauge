@@ -43,11 +43,3 @@ func TestDragScale(t *testing.T) {
 		}
 	}
 }
-
-func TestSettingsWidthFor(t *testing.T) {
-	for scale, want := range map[int]int{80: 320, 100: 320, 125: 400, 150: 480, 400: 480} {
-		if got := settingsWidthFor(scale); got != want {
-			t.Errorf("settingsWidthFor(%d) = %d, want %d", scale, got, want)
-		}
-	}
-}
