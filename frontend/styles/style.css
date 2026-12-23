@@ -86,7 +86,7 @@ code {
 
 .window-size-indicator {
   position: fixed;
-  top: 8px;
+  top: 36px;
   left: 50%;
   right: auto;
   bottom: auto;
