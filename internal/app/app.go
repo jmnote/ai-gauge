@@ -49,6 +49,7 @@ type App struct {
 	onSettingsHeight      func(height int)
 	onWindowWidth         func(width int)
 	onResetUIScale        func()
+	onResetWindowWidth    func()
 	onToggleMaximize      func()
 	onSetAlwaysOnTop      func(alwaysOnTop bool)
 	onHideToTray          func()
@@ -543,11 +544,15 @@ func (a *App) SetTheme(theme string) error {
 	})
 }
 
-func (a *App) SetUIScale(scale int) error {
+func (a *App) SaveWindowLayout(width, scale int) error {
 	if scale < config.MinUIScale || scale > config.MaxUIScale {
 		return fmt.Errorf("invalid UI scale %d", scale)
 	}
+	if width < 200 || width > 1000 {
+		return fmt.Errorf("window width %d is outside the supported range", width)
+	}
 	return a.updateSettings(func(settings *config.Settings) error {
+		settings.WindowWidth = width
 		settings.UIScale = scale
 		return nil
 	})
@@ -563,21 +568,18 @@ func (a *App) ToggleMaximize() {
 	}
 }
 
-func (a *App) ResetUIScale() error {
+func (a *App) ResetUIScale() {
 	if a.onResetUIScale != nil {
 		a.onResetUIScale()
 	}
-	return a.SetUIScale(100)
 }
 
-func (a *App) SetSavedWindowWidth(width int) error {
-	if width < 200 || width > 1000 {
-		return fmt.Errorf("window width %d is outside the supported range", width)
+func (a *App) SetResetWindowWidthHandler(handler func()) { a.onResetWindowWidth = handler }
+
+func (a *App) ResetWindowWidth() {
+	if a.onResetWindowWidth != nil {
+		a.onResetWindowWidth()
 	}
-	return a.updateSettings(func(settings *config.Settings) error {
-		settings.WindowWidth = width
-		return nil
-	})
 }
 
 func (a *App) SetThresholds(thresholds config.Thresholds) error {

@@ -2,7 +2,7 @@ import {
   parseIntervalToSeconds, normalizeConfig, VALID_THEMES,
   shouldCountFailure, shouldScheduleRetry, isExpectedSetupState,
   shouldKeepStaleData, retryDelay, providerVisibilityAction,
-  DEFAULT_WINDOW_WIDTH, normalizeWindowWidth, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
+  normalizeWindowWidth, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
   usageDetailRows,
 } from '/logic.mjs';
 import { createDropdown } from '/ui/dropdown.mjs';
@@ -1178,7 +1178,6 @@ try {
   console.warn('Unable to restore the saved window width:', error);
 }
 
-let widthSaveTimer = null;
 let indicatorTimer = null;
 let windowSizing = false;
 let resettingWidth = false;
@@ -1211,7 +1210,7 @@ sizeIndicator.addEventListener('click', () => {
     rpc('ResetUIScale').catch(error => console.warn('Failed to reset the UI scale:', error));
   } else {
     resettingWidth = true;
-    rpc('SetWindowWidth', Math.round(DEFAULT_WINDOW_WIDTH * uiScale))
+    rpc('ResetWindowWidth')
       .catch(error => console.warn('Failed to reset the window width:', error))
       .finally(() => setTimeout(() => { resettingWidth = false; }, 300));
   }
@@ -1232,7 +1231,6 @@ wails.Events.On('aigauge:window-sizing', event => {
   requestWindowResize();
   windowMaximized = update.maximized;
   if (windowMaximized || update.restored) {
-    clearTimeout(widthSaveTimer);
     clearTimeout(indicatorTimer);
     sizeIndicator.classList.remove('is-visible');
     return;
@@ -1246,12 +1244,6 @@ window.addEventListener('resize', () => {
   if (width === normalizeWindowWidth(lastObservedWidth)) return;
   lastObservedWidth = window.innerWidth;
   if (windowSizing || resettingWidth) showSizeIndicator(scalingLogicalWidth > 0);
-  if (windowMaximized || width === config.windowWidth) return;
-  config.windowWidth = width;
-  clearTimeout(widthSaveTimer);
-  widthSaveTimer = setTimeout(() => {
-    rpc('SetSavedWindowWidth', width).catch(error => console.warn('Failed to save window width:', error));
-  }, 250);
 });
 
 syncProviderCards();

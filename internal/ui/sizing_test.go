@@ -73,3 +73,11 @@ func TestMaximizedScale(t *testing.T) {
 		}
 	}
 }
+
+func TestNarrowestWidth(t *testing.T) {
+	for scale, want := range map[int]int{100: 200, 149: 298, 150: 300, 200: 400} {
+		if got := narrowestWidth(scale); got != want {
+			t.Errorf("narrowestWidth(%d) = %d, want %d", scale, got, want)
+		}
+	}
+}

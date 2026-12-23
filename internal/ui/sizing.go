@@ -67,6 +67,10 @@ func scaledHeight(contentHeight, scale, workHeight int) int {
 	return height
 }
 
+func narrowestWidth(scale int) int {
+	return max(minWindowWidth, (minLogicalWidth*scale+99)/100)
+}
+
 func rescaledWidth(width, from, to int) int {
 	return max(minWindowWidth, min((width*to+from/2)/from, maxWindowWidth))
 }

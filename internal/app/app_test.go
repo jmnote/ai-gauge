@@ -580,23 +580,27 @@ func TestSetProviderRefreshInterval(t *testing.T) {
 	}
 }
 
-func TestUIScaleValidationAndReset(t *testing.T) {
+func TestSaveWindowLayout(t *testing.T) {
 	withIsolatedStores(t)
 	app := NewApp(nil, nil, nil, nil, nil, nil, nil)
-	resets := 0
-	app.SetResetUIScaleHandler(func() { resets++ })
-	for value, valid := range map[int]bool{99: false, 100: true, 126: true, 200: true, 201: false} {
-		if err := app.SetUIScale(value); (err == nil) != valid {
-			t.Fatalf("SetUIScale(%d): %v", value, err)
+	for _, tc := range []struct {
+		width, scale int
+		valid        bool
+	}{
+		{250, 100, true}, {316, 149, true}, {1000, 200, true},
+		{250, 99, false}, {250, 201, false}, {199, 100, false}, {1001, 100, false},
+	} {
+		before, _ := app.GetSettings()
+		if err := app.SaveWindowLayout(tc.width, tc.scale); (err == nil) != tc.valid {
+			t.Fatalf("SaveWindowLayout(%d, %d): %v", tc.width, tc.scale, err)
 		}
-		if got, err := app.GetSettings(); valid && (err != nil || got.UIScale != value) {
-			t.Fatalf("scale: %+v, %v", got, err)
+		want := before
+		if tc.valid {
+			want.WindowWidth, want.UIScale = tc.width, tc.scale
 		}
-	}
-	if err := app.ResetUIScale(); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := app.GetSettings(); err != nil || got.UIScale != 100 || resets != 1 {
-		t.Fatalf("reset: %+v, %v, resets=%d", got, err, resets)
+		got, err := app.GetSettings()
+		if err != nil || got.WindowWidth != want.WindowWidth || got.UIScale != want.UIScale {
+			t.Fatalf("layout: %+v, %v, want %+v", got, err, want)
+		}
 	}
 }

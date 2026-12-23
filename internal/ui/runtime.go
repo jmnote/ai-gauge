@@ -43,6 +43,7 @@ const (
 	initialWindowWidth  = 250
 	initialWindowHeight = 250
 	minWindowHeight     = 100
+	defaultWindowWidth  = 250
 	minWindowWidth      = 200
 	maxWindowWidth      = 1000
 	settingsWindowWidth = 400
@@ -54,6 +55,7 @@ func Run(frontendAssets fs.FS, icon []byte, startHidden, openSettings bool) erro
 	rt.appService = appService
 	appService.SetSettingsContentHeightHandler(rt.setSettingsContentHeight)
 	appService.SetResetUIScaleHandler(rt.resetUIScale)
+	appService.SetResetWindowWidthHandler(rt.resetWindowWidth)
 	appService.SetToggleMaximizeHandler(rt.toggleMaximize)
 	rt.uiScale.Store(100)
 	if settings, err := appService.GetSettings(); err == nil {
@@ -141,6 +143,7 @@ func (rt *runtime) fitContentHeight() {
 func (rt *runtime) resizeWindowLocked(width int) {
 	currentWidth, currentHeight := rt.window.Size()
 	workWidth, workHeight := workAreaSize(rt.window)
+	width = max(width, narrowestWidth(int(rt.uiScale.Load())))
 	if workWidth > 0 {
 		width = min(width, workWidth)
 	}
@@ -190,15 +193,32 @@ func (rt *runtime) setWindowWidth(width int) {
 
 func (rt *runtime) resetUIScale() {
 	rt.layoutMu.Lock()
-	defer rt.layoutMu.Unlock()
-	if rt.window == nil {
+	if rt.window != nil && !rt.maximized.Load() {
+		width, _ := rt.window.Size()
+		rt.applyScaleLocked(100, rescaledWidth(width, int(rt.uiScale.Load()), 100))
+	}
+	rt.layoutMu.Unlock()
+	rt.saveLayout()
+}
+
+func (rt *runtime) resetWindowWidth() {
+	rt.setWindowWidth(defaultWindowWidth * int(rt.uiScale.Load()) / 100)
+	rt.saveLayout()
+}
+
+func (rt *runtime) saveLayout() {
+	rt.layoutMu.Lock()
+	if rt.window == nil || rt.maximized.Load() || rt.sizing.Load() {
+		rt.layoutMu.Unlock()
 		return
 	}
-	if rt.maximized.Load() {
-		rt.unmaximizeLocked()
-	}
 	width, _ := rt.window.Size()
-	rt.applyScaleLocked(100, rescaledWidth(width, int(rt.uiScale.Load()), 100))
+	scale := int(rt.uiScale.Load())
+	rt.layoutMu.Unlock()
+	width = max(minWindowWidth, min(width, maxWindowWidth))
+	if err := rt.appService.SaveWindowLayout(width, scale); err != nil {
+		rt.application.Logger.Warn("failed to save window layout", "error", err)
+	}
 }
 
 func (rt *runtime) applyScaleLocked(scale, width int) {
@@ -258,7 +278,7 @@ func (rt *runtime) finishSizing() {
 	scale := int(rt.uiScale.Load())
 	rt.application.Event.Emit(sizingEvent, sizingUpdate{Scale: scale})
 	rt.fitContentHeight()
-	_ = rt.appService.SetUIScale(scale)
+	rt.saveLayout()
 }
 
 // emitSettingsChanged broadcasts a settings update to every open window (main
