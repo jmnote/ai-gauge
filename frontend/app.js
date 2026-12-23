@@ -994,6 +994,8 @@ function applyTheme(theme, persist = true) {
 }
 
 applyTheme(VALID_THEMES.has(config.theme) ? config.theme : 'system');
+document.body.style.zoom = config.uiScale / 100;
+rpc('SetUILayoutScale', config.uiScale).catch(() => { });
 
 systemTheme.addEventListener('change', () => {
   if (document.documentElement.dataset.theme === 'system') applyTheme('system', false);
@@ -1011,8 +1013,16 @@ settingsBtn.addEventListener('click', event => {
 
 function applyExternalConfig(newConfig) {
   if (!newConfig) return;
+  const previousScale = config.uiScale;
   config = normalizeMainConfig(newConfig);
   applyTheme(config.theme, false);
+  document.body.style.zoom = config.uiScale / 100;
+  if (config.uiScale !== previousScale) {
+    rpc('SetUILayoutScale', config.uiScale).catch(() => { }).finally(() => {
+      lastReportedHeight = 0;
+      requestWindowResize();
+    });
+  }
   syncProviderCards();
   config.providers.forEach(instance => scheduleProvider(instance.id));
   refreshStatusTooltips();
@@ -1134,22 +1144,31 @@ document.getElementById('hide-window').addEventListener('click', () => {
 
 let lastReportedHeight = 0;
 let resizeTimer = null;
+let widthSettleTimer = null;
+let lastMeasuredWidth = window.innerWidth;
+let lastWidthChangeAt = 0;
 function requestWindowResize() {
   if (resizeTimer) cancelAnimationFrame(resizeTimer);
   resizeTimer = requestAnimationFrame(() => {
+    if (window.innerWidth !== lastMeasuredWidth) {
+      lastMeasuredWidth = window.innerWidth;
+      lastWidthChangeAt = performance.now();
+    }
+    const remaining = 180 - (performance.now() - lastWidthChangeAt);
+    if (lastWidthChangeAt && remaining > 0) {
+      clearTimeout(widthSettleTimer);
+      widthSettleTimer = setTimeout(requestWindowResize, remaining);
+      return;
+    }
     const shell = document.querySelector('.shell');
     if (!shell) return;
-    // .shell is height:100% of the window (so the SetContentHeight call
-    // below can grow it later) - which means its own scrollHeight can never
-    // report less than the window's current height, only more. Content that
-    // shrinks (e.g. disabling a provider) would then never take effect: the
-    // measurement stays pinned to the old, larger height forever. Force the
-    // box to its natural content height for this one measurement, then
-    // restore the CSS-declared height immediately after.
-    const previousHeight = shell.style.height;
-    shell.style.height = 'auto';
-    let height = Math.ceil(shell.scrollHeight);
-    shell.style.height = previousHeight;
+    const shellTop = shell.getBoundingClientRect().top;
+    const scale = config.uiScale / 100;
+    const bottomPadding = parseFloat(getComputedStyle(shell).paddingBottom) * scale;
+    const children = [...shell.children].filter(child =>
+      child.id !== 'window-size-indicator' && child.getClientRects().length);
+    const bottom = Math.max(shellTop, ...children.map(child => child.getBoundingClientRect().bottom));
+    const height = Math.ceil(bottom - shellTop + shell.scrollTop * scale + bottomPadding) + 1;
     if (height > 0 && Math.abs(height - lastReportedHeight) >= 2) {
       lastReportedHeight = height;
       // The backend preserves the window's current user-selected width and
@@ -1163,6 +1182,9 @@ const resizeObserver = new ResizeObserver(() => {
   requestWindowResize();
 });
 resizeObserver.observe(document.querySelector('.shell'));
+resizeObserver.observe(document.querySelector('.usage-sections'));
+resizeObserver.observe(document.getElementById('setup-screen'));
+resizeObserver.observe(document.querySelector('.shell > .titlebar'));
 
 // Restore width before starting provider rendering so text wraps and content
 // height are measured against the user's chosen size from the outset.
@@ -1180,6 +1202,9 @@ window.addEventListener('resize', () => {
   const width = normalizeWindowWidth(window.innerWidth);
   if (width === normalizeWindowWidth(lastObservedWidth)) return;
   lastObservedWidth = window.innerWidth;
+  lastMeasuredWidth = window.innerWidth;
+  lastWidthChangeAt = performance.now();
+  requestWindowResize();
   widthIndicator.textContent = `${width} px`;
   widthIndicator.classList.add('is-visible');
   clearTimeout(widthIndicatorTimer);

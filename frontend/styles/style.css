@@ -454,6 +454,7 @@ button {
 }
 
 .usage-sections {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
 }
@@ -1953,3 +1954,10 @@ button {
     animation: none;
   }
 }
+
+body { overflow: hidden; }
+.shell { min-width: 200px; overflow: auto; scrollbar-gutter: stable; }
+.setup-screen { flex-shrink: 0; }
+.settings-body { overflow: auto; scrollbar-gutter: stable; }
+.settings-shell { min-width: 300px; }
+.scale-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; }

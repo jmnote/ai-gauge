@@ -47,6 +47,7 @@ type App struct {
 	startupMu             sync.Mutex
 	onContentHeight       func(height int)
 	onSettingsHeight      func(height int)
+	onUIScale             func(scale int)
 	onWindowWidth         func(width int)
 	onSetAlwaysOnTop      func(alwaysOnTop bool)
 	onHideToTray          func()
@@ -94,6 +95,14 @@ func (a *App) SetSettingsContentHeight(height int) {
 }
 
 func (a *App) SetSettingsContentHeightHandler(handler func(int)) { a.onSettingsHeight = handler }
+
+func (a *App) SetUILayoutScale(scale int) {
+	if scale >= 100 && scale <= 150 && scale%25 == 0 && a.onUIScale != nil {
+		a.onUIScale(scale)
+	}
+}
+
+func (a *App) SetUILayoutScaleHandler(handler func(int)) { a.onUIScale = handler }
 
 // NewApp wires the App service to the callbacks its host (internal/ui)
 // implements against the actual window/tray/hotkey APIs. onSettingsChanged is
@@ -529,6 +538,16 @@ func (a *App) updateSettings(update func(*config.Settings) error) error {
 	}
 	a.notifySettingsChanged(settings)
 	return nil
+}
+
+func (a *App) SetUIScale(scale int) error {
+	if scale < 100 || scale > 150 || scale%25 != 0 {
+		return fmt.Errorf("invalid UI scale %d", scale)
+	}
+	return a.updateSettings(func(settings *config.Settings) error {
+		settings.UIScale = scale
+		return nil
+	})
 }
 
 func (a *App) SetTheme(theme string) error {

@@ -97,9 +97,23 @@ func (f *fileStore) Load() (Settings, error) {
 		return Default(), err
 	}
 
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return Default(), err
+	}
+	rawScale := fields["uiScale"]
+	delete(fields, "uiScale")
+	data, err = json.Marshal(fields)
+	if err != nil {
+		return Default(), err
+	}
 	settings := Default()
 	if err := json.Unmarshal(data, &settings); err != nil {
 		return Default(), err
+	}
+	var scale int
+	if json.Unmarshal(rawScale, &scale) == nil && scale >= 100 && scale <= 200 && scale%25 == 0 {
+		settings.UIScale = min(scale, 150)
 	}
 	settings.Thresholds = NormalizeThresholds(settings.Thresholds)
 	return settings, nil

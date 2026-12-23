@@ -1,6 +1,8 @@
 package config
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -114,5 +116,38 @@ func TestNewInstanceIDIsUniqueAndNonEmpty(t *testing.T) {
 	}
 	if a == b {
 		t.Errorf("NewInstanceID() returned the same id twice: %q", a)
+	}
+}
+
+func TestFileStoreInvalidUIScalePreservesOtherSettings(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want int
+	}{
+		{``, 100}, {`"uiScale": "200",`, 100}, {`"uiScale": null,`, 100},
+		{`"uiScale": 500,`, 100}, {`"uiScale": 110,`, 100}, {`"uiScale": 150,`, 150}, {`"uiScale": 175,`, 150}, {`"uiScale": 200,`, 150},
+	} {
+		t.Run(fmt.Sprintf("%q", tc.raw), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			data := fmt.Sprintf(`{%s "theme":"dark", "providers":[{"id":"one","type":"claude"}]}`, tc.raw)
+			if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			store := NewFileStore(path)
+			got, err := store.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.UIScale != tc.want || got.Theme != "dark" || len(got.Providers) != 1 {
+				t.Fatalf("unexpected settings: %+v", got)
+			}
+			if err := store.Save(got); err != nil {
+				t.Fatal(err)
+			}
+			again, err := store.Load()
+			if err != nil || again.UIScale != tc.want || len(again.Providers) != 1 {
+				t.Fatalf("round trip: %+v, %v", again, err)
+			}
+		})
 	}
 }

@@ -406,3 +406,8 @@ test('dot menu qualifies separate amounts when multiple limits exist', () => {
   ]);
   assert.equal(rows[0].value, '0');
 });
+test('UI scale accepts supported steps and defaults invalid values', () => {
+  for (const value of [100, 125, 150]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, value);
+  for (const value of [175, 200]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 150);
+  for (const value of [undefined, 0, 99, 110, 225, 300, '200']) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 100);
+});

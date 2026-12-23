@@ -165,8 +165,8 @@ function Save-WindowCapture([IntPtr]$Handle, [string]$Name) {
 }
 
 # Invoke-ThemeButton presses a Settings theme button (aria-label Light/Dark),
-# which also saves that theme as the user's preference. aria-pressed makes it
-# a UIA toggle button, so it exposes TogglePattern rather than InvokePattern.
+# which also saves that theme as the user's preference. WebView versions may
+# expose the button as either a toggle or an ordinary invokable button.
 # Toggling also focuses the button, so focus then moves to the page itself to
 # keep the button's focus ring out of the capture.
 function Invoke-ThemeButton([IntPtr]$SettingsHandle, [string]$Name) {
@@ -181,7 +181,14 @@ function Invoke-ThemeButton([IntPtr]$SettingsHandle, [string]$Name) {
         if ($null -eq $button) { Start-Sleep -Milliseconds 250 }
     } while ($null -eq $button -and (Get-Date) -lt $deadline)
     if ($null -eq $button) { throw "Settings '$Name' theme button was not found within $WaitSeconds seconds." }
-    $button.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    $pattern = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Toggle()
+    } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Invoke()
+    } else {
+        throw "Settings '$Name' theme button has no supported automation pattern."
+    }
     $document = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
         (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)))
     if ($null -ne $document) { $document.SetFocus() }

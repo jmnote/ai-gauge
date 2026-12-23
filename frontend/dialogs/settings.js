@@ -90,6 +90,7 @@ async function restoreSettingsAfterSaveFailure(error) {
     console.warn('Unable to reload settings:', readError);
   }
   applyTheme(config.theme, false);
+  applyScale();
   renderThresholdUI();
   renderProviderList();
   showToast('Settings could not be saved. Restored the last saved values.');
@@ -99,6 +100,32 @@ function saveSetting(method, ...args) {
   return enqueueSettingSave(method, ...args).catch(restoreSettingsAfterSaveFailure);
 }
 
+const scaleSelect = document.getElementById('ui-scale');
+let pendingScale = null;
+function applyScale() {
+  if (pendingScale !== null) return;
+  document.body.style.zoom = config.uiScale / 100;
+  scaleSelect.value = String(config.uiScale);
+  rpc('SetUILayoutScale', config.uiScale).catch(() => { });
+  resizeToContent();
+}
+scaleSelect.addEventListener('change', async () => {
+  const target = Number(scaleSelect.value);
+  pendingScale = target;
+  scaleSelect.disabled = true;
+  try {
+    await enqueueSettingSave('SetUIScale', target);
+    config.uiScale = target;
+    pendingScale = null;
+    applyScale();
+  } catch (error) {
+    pendingScale = null;
+    await restoreSettingsAfterSaveFailure(error);
+  } finally {
+    scaleSelect.disabled = false;
+  }
+});
+
 let settingsResizeFrame = 0;
 let lastSettingsHeight = 0;
 function resizeToContent() {
@@ -107,19 +134,15 @@ function resizeToContent() {
     settingsResizeFrame = 0;
     const shell = document.querySelector('.settings-shell');
     if (!shell) return;
-    // The shell fills the current WebView, so its measured height can stay
-    // pinned to the old window size when content shrinks. Temporarily measure
-    // its natural height so both adding and removing providers are reflected.
-    const previousHeight = shell.style.height;
-    shell.style.height = 'auto';
-    const height = Math.ceil(shell.scrollHeight);
-    shell.style.height = previousHeight;
+    const height = Math.ceil(shell.getBoundingClientRect().height) + 1;
     if (height > 0 && Math.abs(height - lastSettingsHeight) >= 2) {
       lastSettingsHeight = height;
       rpc('SetSettingsContentHeight', height).catch(() => { });
     }
   });
 }
+
+applyScale();
 
 const settingsResizeObserver = new ResizeObserver(resizeToContent);
 settingsResizeObserver.observe(document.querySelector('.settings-shell'));
@@ -917,6 +940,7 @@ wails.Events.On('aigauge:config-updated', event => {
   config = normalizeConfig(data);
   confirmedConfig = structuredClone(config);
   applyTheme(config.theme, false);
+  applyScale();
   renderThresholdUI();
   renderProviderList();
   void refreshProviderUsers();

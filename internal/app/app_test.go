@@ -579,3 +579,23 @@ func TestSetProviderRefreshInterval(t *testing.T) {
 		}
 	}
 }
+
+func TestSetUIScaleValidationAndPersistence(t *testing.T) {
+	withIsolatedStores(t)
+	app := NewApp(nil, nil, nil, nil, nil, nil, nil)
+	for _, tc := range []struct {
+		value int
+		valid bool
+	}{{75, false}, {100, true}, {110, false}, {125, true}, {150, true}, {175, false}, {200, false}, {225, false}, {300, false}} {
+		err := app.SetUIScale(tc.value)
+		if (err == nil) != tc.valid {
+			t.Fatalf("SetUIScale(%d): %v", tc.value, err)
+		}
+		if tc.valid {
+			got, err := app.GetSettings()
+			if err != nil || got.UIScale != tc.value {
+				t.Fatalf("scale: %+v, %v", got, err)
+			}
+		}
+	}
+}
