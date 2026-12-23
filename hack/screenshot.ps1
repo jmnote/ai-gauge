@@ -4,7 +4,7 @@ param(
     [int]$WaitSeconds = 15,
     [int]$RenderWaitSeconds = 20,
     [int]$ThemeSwitchWaitMilliseconds = 300,
-    [ValidateRange(100, 400)]
+    [ValidateRange(100, 200)]
     [int]$UIScale = 100,
     [ValidateRange(200, 1000)]
     [int]$WindowWidth = 250

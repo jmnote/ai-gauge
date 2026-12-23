@@ -408,6 +408,6 @@ test('dot menu qualifies separate amounts when multiple limits exist', () => {
 });
 
 test('UI scale accepts whole percentages in range and defaults invalid values', () => {
-  for (const value of [100, 126, 400]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, value);
-  for (const value of [undefined, 0, 80, 99, 401, 110.5, '200']) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 100);
+  for (const value of [100, 126, 200]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, value);
+  for (const value of [undefined, 0, 80, 99, 201, 110.5, '200']) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 100);
 });

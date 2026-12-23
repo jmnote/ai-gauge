@@ -8,6 +8,8 @@ func TestSizedRect(t *testing.T) {
 	scaled.scale = 1.5
 	highDPI := base
 	highDPI.dpiScale = 1.5
+	tall := base
+	tall.contentHeight = 800
 	for _, tc := range []struct {
 		name string
 		rect sizingRect
@@ -25,7 +27,8 @@ func TestSizedRect(t *testing.T) {
 		{"top left keeps bottom right", sizingRect{0, 100, 350, 500}, edgeTopLeft, base, sizingRect{0, -60, 350, 500}},
 		{"corner uses larger axis", sizingRect{100, 100, 400, 900}, edgeBottomRight, base, sizingRect{100, 100, 600, 900}},
 		{"corner minimum", sizingRect{100, 100, 110, 110}, edgeBottomRight, base, sizingRect{100, 100, 350, 500}},
-		{"corner limited by work height", sizingRect{100, 100, 1500, 500}, edgeBottomRight, base, sizingRect{100, 100, 725, 1100}},
+		{"corner maximum", sizingRect{100, 100, 1500, 500}, edgeBottomRight, base, sizingRect{100, 100, 600, 900}},
+		{"corner limited by work height", sizingRect{100, 100, 1500, 500}, edgeBottomRight, tall, sizingRect{100, 100, 413, 1100}},
 	} {
 		if got := sizedRect(tc.rect, tc.edge, tc.ctx); got != tc.want {
 			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
@@ -37,7 +40,7 @@ func TestDragScale(t *testing.T) {
 	for _, tc := range []struct {
 		width, logicalWidth float64
 		want                int
-	}{{250, 250, 100}, {315, 250, 126}, {100, 250, 100}, {1200, 250, 400}} {
+	}{{250, 250, 100}, {315, 250, 126}, {100, 250, 100}, {1200, 250, 200}} {
 		if got := dragScale(tc.width, tc.logicalWidth); got != tc.want {
 			t.Errorf("dragScale(%v, %v) = %d, want %d", tc.width, tc.logicalWidth, got, tc.want)
 		}
@@ -63,7 +66,7 @@ func TestAnchoredX(t *testing.T) {
 
 func TestMaximizedScale(t *testing.T) {
 	for _, tc := range []struct{ contentHeight, workHeight, want int }{
-		{400, 1000, 250}, {450, 1232, 273}, {100, 1000, 400}, {2000, 1000, 100},
+		{800, 1000, 125}, {500, 1000, 200}, {100, 1000, 200}, {2000, 1000, 100},
 	} {
 		if got := maximizedScale(tc.contentHeight, tc.workHeight); got != tc.want {
 			t.Errorf("maximizedScale(%d, %d) = %d, want %d", tc.contentHeight, tc.workHeight, got, tc.want)

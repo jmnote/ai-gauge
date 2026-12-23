@@ -45,7 +45,7 @@ type Thresholds struct {
 // Settings is the complete set of user preferences persisted by AI Gauge.
 const (
 	MinUIScale = 100
-	MaxUIScale = 400
+	MaxUIScale = 200
 )
 
 type Settings struct {

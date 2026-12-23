@@ -585,7 +585,7 @@ func TestUIScaleValidationAndReset(t *testing.T) {
 	app := NewApp(nil, nil, nil, nil, nil, nil, nil)
 	resets := 0
 	app.SetResetUIScaleHandler(func() { resets++ })
-	for value, valid := range map[int]bool{99: false, 100: true, 126: true, 400: true, 401: false} {
+	for value, valid := range map[int]bool{99: false, 100: true, 126: true, 200: true, 201: false} {
 		if err := app.SetUIScale(value); (err == nil) != valid {
 			t.Fatalf("SetUIScale(%d): %v", value, err)
 		}
