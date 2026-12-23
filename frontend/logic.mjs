@@ -171,7 +171,7 @@ export function normalizeConfig(value, defaultConfig = DEFAULT_CONFIG) {
   return {
     providers: normalizeProviders(value?.providers),
     windowWidth: normalizeWindowWidth(value?.windowWidth),
-    uiScale: Number.isInteger(value?.uiScale) && value.uiScale >= 80 && value.uiScale <= 400 ? value.uiScale : 100,
+    uiScale: Number.isInteger(value?.uiScale) && value.uiScale >= 100 && value.uiScale <= 400 ? value.uiScale : 100,
     theme: VALID_THEMES.has(theme) ? theme : effectiveDefault.theme,
     hotkeyShortcut,
     thresholds: { warning, critical }

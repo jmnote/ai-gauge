@@ -125,7 +125,7 @@ func TestFileStoreInvalidUIScalePreservesOtherSettings(t *testing.T) {
 		want int
 	}{
 		{``, 100}, {`"uiScale": "200",`, 100}, {`"uiScale": null,`, 100},
-		{`"uiScale": 500,`, 100}, {`"uiScale": 79,`, 100}, {`"uiScale": 80,`, 80}, {`"uiScale": 126,`, 126}, {`"uiScale": 400,`, 400},
+		{`"uiScale": 500,`, 100}, {`"uiScale": 80,`, 100}, {`"uiScale": 100,`, 100}, {`"uiScale": 126,`, 126}, {`"uiScale": 400,`, 400},
 	} {
 		t.Run(fmt.Sprintf("%q", tc.raw), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "settings.json")
