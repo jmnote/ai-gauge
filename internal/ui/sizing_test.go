@@ -60,3 +60,13 @@ func TestAnchoredX(t *testing.T) {
 		}
 	}
 }
+
+func TestMaximizedScale(t *testing.T) {
+	for _, tc := range []struct{ contentHeight, workHeight, want int }{
+		{400, 1000, 250}, {450, 1232, 273}, {100, 1000, 400}, {2000, 1000, 80},
+	} {
+		if got := maximizedScale(tc.contentHeight, tc.workHeight); got != tc.want {
+			t.Errorf("maximizedScale(%d, %d) = %d, want %d", tc.contentHeight, tc.workHeight, got, tc.want)
+		}
+	}
+}

@@ -26,6 +26,11 @@ func (rt *runtime) interceptMessage(hwnd uintptr, msg uint32, wParam, lParam uin
 			go rt.fitContentHeight()
 		}
 	case wmSizing:
+		rect := *(**w32.RECT)(unsafe.Pointer(&lParam))
+		if rt.maximized.Load() {
+			*rect = *w32.GetWindowRect(hwnd)
+			return 1, true
+		}
 		contentHeight := int(rt.contentHeight.Load())
 		monitor := w32.MonitorFromWindow(hwnd, w32.MONITOR_DEFAULTTONEAREST)
 		var info w32.MONITORINFO
@@ -43,7 +48,6 @@ func (rt *runtime) interceptMessage(hwnd uintptr, msg uint32, wParam, lParam uin
 			}
 			go rt.application.Event.Emit(sizingEvent, update)
 		}
-		rect := *(**w32.RECT)(unsafe.Pointer(&lParam))
 		sized := sizedRect(
 			sizingRect{int(rect.Left), int(rect.Top), int(rect.Right), int(rect.Bottom)}, edge,
 			sizingContext{

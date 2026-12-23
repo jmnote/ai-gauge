@@ -34,12 +34,18 @@ type sizingUpdate struct {
 	Active       bool    `json:"active"`
 	LogicalWidth float64 `json:"logicalWidth"`
 	Scale        int     `json:"scale"`
+	Maximized    bool    `json:"maximized"`
+	Restored     bool    `json:"restored"`
 }
 
 type dragState struct {
 	active       bool
 	scaling      bool
 	logicalWidth float64
+}
+
+type windowRestore struct {
+	scale, width, x, y int
 }
 
 type sizingContext struct {
@@ -59,6 +65,14 @@ func scaledHeight(contentHeight, scale, workHeight int) int {
 		height = min(height, workHeight)
 	}
 	return height
+}
+
+func rescaledWidth(width, from, to int) int {
+	return max(minWindowWidth, min((width*to+from/2)/from, maxWindowWidth))
+}
+
+func maximizedScale(contentHeight, workHeight int) int {
+	return max(config.MinUIScale, min(workHeight*100/contentHeight, config.MaxUIScale))
 }
 
 func anchoredX(x, oldWidth, newWidth, origin, extent int) int {

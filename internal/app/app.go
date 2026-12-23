@@ -49,6 +49,7 @@ type App struct {
 	onSettingsHeight      func(height int)
 	onWindowWidth         func(width int)
 	onResetUIScale        func()
+	onToggleMaximize      func()
 	onSetAlwaysOnTop      func(alwaysOnTop bool)
 	onHideToTray          func()
 	onOpenSettings        func()
@@ -553,6 +554,14 @@ func (a *App) SetUIScale(scale int) error {
 }
 
 func (a *App) SetResetUIScaleHandler(handler func()) { a.onResetUIScale = handler }
+
+func (a *App) SetToggleMaximizeHandler(handler func()) { a.onToggleMaximize = handler }
+
+func (a *App) ToggleMaximize() {
+	if a.onToggleMaximize != nil {
+		a.onToggleMaximize()
+	}
+}
 
 func (a *App) ResetUIScale() error {
 	if a.onResetUIScale != nil {

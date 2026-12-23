@@ -1154,7 +1154,7 @@ function requestWindowResize() {
     const bottom = Math.max(shellTop, ...children.map(child => child.getBoundingClientRect().bottom));
     const height = Math.ceil((bottom - shellTop) / scale + shell.scrollTop
       + parseFloat(getComputedStyle(shell).paddingBottom)) + 1;
-    const mismatch = Math.abs(window.innerHeight - height * scale) > 2 * scale;
+    const mismatch = !windowMaximized && Math.abs(window.innerHeight - height * scale) > 2 * scale;
     if (height > 0 && (mismatch || Math.abs(height - lastReportedHeight) >= 2)) {
       lastReportedHeight = height;
       rpc('SetContentHeight', height).catch(() => { });
@@ -1182,6 +1182,7 @@ let widthSaveTimer = null;
 let indicatorTimer = null;
 let windowSizing = false;
 let resettingWidth = false;
+let windowMaximized = false;
 let lastObservedWidth = window.innerWidth;
 const sizeIndicator = document.getElementById('window-size-indicator');
 
@@ -1216,6 +1217,11 @@ sizeIndicator.addEventListener('click', () => {
   }
 });
 
+document.querySelector('.shell > .titlebar').addEventListener('dblclick', event => {
+  if (event.button !== 0 || event.target.closest('button')) return;
+  rpc('ToggleMaximize').catch(error => console.warn('Failed to resize the window:', error));
+});
+
 wails.Events.On('aigauge:window-sizing', event => {
   const update = event.data || event;
   const wasWidthOnly = windowSizing && !scalingLogicalWidth;
@@ -1224,6 +1230,13 @@ wails.Events.On('aigauge:window-sizing', event => {
   if (!update.active) uiScale = update.scale / 100;
   applyWindowScale();
   requestWindowResize();
+  windowMaximized = update.maximized;
+  if (windowMaximized || update.restored) {
+    clearTimeout(widthSaveTimer);
+    clearTimeout(indicatorTimer);
+    sizeIndicator.classList.remove('is-visible');
+    return;
+  }
   if (update.active || !wasWidthOnly) showSizeIndicator(!update.active || scalingLogicalWidth > 0);
 });
 window.addEventListener('resize', () => {
@@ -1233,7 +1246,7 @@ window.addEventListener('resize', () => {
   if (width === normalizeWindowWidth(lastObservedWidth)) return;
   lastObservedWidth = window.innerWidth;
   if (windowSizing || resettingWidth) showSizeIndicator(scalingLogicalWidth > 0);
-  if (width === config.windowWidth) return;
+  if (windowMaximized || width === config.windowWidth) return;
   config.windowWidth = width;
   clearTimeout(widthSaveTimer);
   widthSaveTimer = setTimeout(() => {

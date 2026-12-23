@@ -35,6 +35,8 @@ type runtime struct {
 	sizing         atomic.Bool
 	uiScale        atomic.Int32
 	drag           dragState
+	restore        *windowRestore
+	maximized      atomic.Bool
 }
 
 const (
@@ -52,6 +54,7 @@ func Run(frontendAssets fs.FS, icon []byte, startHidden, openSettings bool) erro
 	rt.appService = appService
 	appService.SetSettingsContentHeightHandler(rt.setSettingsContentHeight)
 	appService.SetResetUIScaleHandler(rt.resetUIScale)
+	appService.SetToggleMaximizeHandler(rt.toggleMaximize)
 	rt.uiScale.Store(100)
 	if settings, err := appService.GetSettings(); err == nil {
 		rt.uiScale.Store(int32(settings.UIScale))
@@ -127,6 +130,10 @@ func (rt *runtime) fitContentHeight() {
 	if rt.window == nil || rt.sizing.Load() {
 		return
 	}
+	if rt.maximized.Load() {
+		rt.fitMaximizedLocked()
+		return
+	}
 	width, _ := rt.window.Size()
 	rt.resizeWindowLocked(width)
 }
@@ -176,7 +183,7 @@ func (rt *runtime) setSettingsContentHeight(height int) {
 func (rt *runtime) setWindowWidth(width int) {
 	rt.layoutMu.Lock()
 	defer rt.layoutMu.Unlock()
-	if rt.window != nil {
+	if rt.window != nil && !rt.maximized.Load() {
 		rt.resizeWindowLocked(width)
 	}
 }
@@ -187,10 +194,64 @@ func (rt *runtime) resetUIScale() {
 	if rt.window == nil {
 		return
 	}
+	if rt.maximized.Load() {
+		rt.unmaximizeLocked()
+	}
 	width, _ := rt.window.Size()
-	previousScale := int(rt.uiScale.Swap(100))
-	rt.application.Event.Emit(sizingEvent, sizingUpdate{Scale: 100})
-	rt.resizeWindowLocked(max(minWindowWidth, (width*100+previousScale/2)/previousScale))
+	rt.applyScaleLocked(100, rescaledWidth(width, int(rt.uiScale.Load()), 100))
+}
+
+func (rt *runtime) applyScaleLocked(scale, width int) {
+	rt.uiScale.Store(int32(scale))
+	rt.application.Event.Emit(sizingEvent, sizingUpdate{Scale: scale})
+	rt.resizeWindowLocked(width)
+}
+
+func (rt *runtime) toggleMaximize() {
+	rt.layoutMu.Lock()
+	defer rt.layoutMu.Unlock()
+	if rt.window == nil || rt.contentHeight.Load() <= 0 || rt.sizing.Load() {
+		return
+	}
+	if rt.maximized.Load() {
+		rt.unmaximizeLocked()
+		return
+	}
+	width, _ := rt.window.Size()
+	x, y := rt.window.Position()
+	rt.restore = &windowRestore{scale: int(rt.uiScale.Load()), width: width, x: x, y: y}
+	rt.maximized.Store(true)
+	rt.fitMaximizedLocked()
+}
+
+func (rt *runtime) unmaximizeLocked() {
+	previous := rt.restore
+	rt.restore = nil
+	rt.maximized.Store(false)
+	rt.uiScale.Store(int32(previous.scale))
+	rt.application.Event.Emit(sizingEvent, sizingUpdate{Scale: previous.scale, Restored: true})
+	_, workHeight := workAreaSize(rt.window)
+	rt.window.SetSize(previous.width, scaledHeight(int(rt.contentHeight.Load()), previous.scale, workHeight))
+	rt.window.SetMaxSize(maxWindowWidth, 0)
+	rt.window.SetPosition(previous.x, previous.y)
+	rt.clampWindow()
+}
+
+func (rt *runtime) fitMaximizedLocked() {
+	screen, err := rt.window.GetScreen()
+	if err != nil || screen == nil {
+		return
+	}
+	work := screen.WorkArea
+	scale := maximizedScale(int(rt.contentHeight.Load()), work.Height)
+	rt.uiScale.Store(int32(scale))
+	rt.application.Event.Emit(sizingEvent, sizingUpdate{Scale: scale, Maximized: true})
+	if width, height := rt.window.Size(); width != work.Width || height != work.Height {
+		rt.window.SetSize(work.Width, work.Height)
+	}
+	if x, y := rt.window.Position(); x != work.X || y != work.Y {
+		rt.window.SetPosition(work.X, work.Y)
+	}
 }
 
 func (rt *runtime) finishSizing() {
@@ -288,20 +349,21 @@ func (rt *runtime) showSettingsWindow() {
 
 func (rt *runtime) createSettingsWindow() {
 	rt.settingsWindow = rt.application.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:            "settings",
-		Title:           "AI Gauge - Settings",
-		URL:             "/dialogs/settings.html",
-		Width:           settingsWindowWidth,
-		Height:          560,
-		MinWidth:        settingsWindowWidth,
-		MinHeight:       300,
-		MaxWidth:        settingsWindowWidth,
-		MaxHeight:       1600,
-		DisableResize:   true,
-		Frameless:       true,
-		Windows:         application.WindowsWindow{NonClientRegionSupport: true},
-		InitialPosition: application.WindowCentered,
-		HideOnEscape:    true,
+		Name:                "settings",
+		Title:               "AI Gauge - Settings",
+		URL:                 "/dialogs/settings.html",
+		Width:               settingsWindowWidth,
+		Height:              560,
+		MinWidth:            settingsWindowWidth,
+		MinHeight:           300,
+		MaxWidth:            settingsWindowWidth,
+		MaxHeight:           1600,
+		DisableResize:       true,
+		MaximiseButtonState: application.ButtonDisabled,
+		Frameless:           true,
+		Windows:             application.WindowsWindow{NonClientRegionSupport: true},
+		InitialPosition:     application.WindowCentered,
+		HideOnEscape:        true,
 	})
 
 	rt.settingsWindow.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
