@@ -591,7 +591,7 @@ button {
 .inline-reset {
   overflow: hidden;
   color: var(--subtle);
-  font-size: .62rem;
+  font-size: .68rem;
   font-weight: 400;
   line-height: 1.2;
   opacity: .8;
