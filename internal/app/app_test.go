@@ -160,9 +160,9 @@ func TestAppSetWindowWidth(t *testing.T) {
 		t.Errorf("Minimum width = %d, want 200", capturedWidth)
 	}
 
-	app.SetWindowWidth(900)
-	if capturedWidth != 600 {
-		t.Errorf("Maximum width = %d, want 600", capturedWidth)
+	app.SetWindowWidth(1200)
+	if capturedWidth != 1000 {
+		t.Errorf("Maximum width = %d, want 1000", capturedWidth)
 	}
 }
 
@@ -576,26 +576,6 @@ func TestSetProviderRefreshInterval(t *testing.T) {
 	for _, invalidInterval := range []int{-5, 0, config.MaxRefreshInterval + 1, 7200} {
 		if err := app.SetProviderRefreshInterval(instance.ID, invalidInterval); err == nil {
 			t.Errorf("SetProviderRefreshInterval(%d) error = nil, want error", invalidInterval)
-		}
-	}
-}
-
-func TestSetUIScaleValidationAndPersistence(t *testing.T) {
-	withIsolatedStores(t)
-	app := NewApp(nil, nil, nil, nil, nil, nil, nil)
-	for _, tc := range []struct {
-		value int
-		valid bool
-	}{{75, false}, {100, true}, {110, false}, {125, true}, {150, true}, {175, false}, {200, false}, {225, false}, {300, false}} {
-		err := app.SetUIScale(tc.value)
-		if (err == nil) != tc.valid {
-			t.Fatalf("SetUIScale(%d): %v", tc.value, err)
-		}
-		if tc.valid {
-			got, err := app.GetSettings()
-			if err != nil || got.UIScale != tc.value {
-				t.Fatalf("scale: %+v, %v", got, err)
-			}
 		}
 	}
 }

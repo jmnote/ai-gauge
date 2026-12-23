@@ -90,7 +90,6 @@ async function restoreSettingsAfterSaveFailure(error) {
     console.warn('Unable to reload settings:', readError);
   }
   applyTheme(config.theme, false);
-  applyScale();
   renderThresholdUI();
   renderProviderList();
   showToast('Settings could not be saved. Restored the last saved values.');
@@ -99,32 +98,6 @@ async function restoreSettingsAfterSaveFailure(error) {
 function saveSetting(method, ...args) {
   return enqueueSettingSave(method, ...args).catch(restoreSettingsAfterSaveFailure);
 }
-
-const scaleSelect = document.getElementById('ui-scale');
-let pendingScale = null;
-function applyScale() {
-  if (pendingScale !== null) return;
-  document.body.style.zoom = config.uiScale / 100;
-  scaleSelect.value = String(config.uiScale);
-  rpc('SetUILayoutScale', config.uiScale).catch(() => { });
-  resizeToContent();
-}
-scaleSelect.addEventListener('change', async () => {
-  const target = Number(scaleSelect.value);
-  pendingScale = target;
-  scaleSelect.disabled = true;
-  try {
-    await enqueueSettingSave('SetUIScale', target);
-    config.uiScale = target;
-    pendingScale = null;
-    applyScale();
-  } catch (error) {
-    pendingScale = null;
-    await restoreSettingsAfterSaveFailure(error);
-  } finally {
-    scaleSelect.disabled = false;
-  }
-});
 
 let settingsResizeFrame = 0;
 let lastSettingsHeight = 0;
@@ -142,7 +115,13 @@ function resizeToContent() {
   });
 }
 
-applyScale();
+function applySettingsScale() {
+  const width = window.innerWidth;
+  document.body.style.zoom = width >= 320 && width <= 480 ? width / 320 : 1;
+  resizeToContent();
+}
+applySettingsScale();
+window.addEventListener('resize', applySettingsScale);
 
 const settingsResizeObserver = new ResizeObserver(resizeToContent);
 settingsResizeObserver.observe(document.querySelector('.settings-shell'));
@@ -940,7 +919,6 @@ wails.Events.On('aigauge:config-updated', event => {
   config = normalizeConfig(data);
   confirmedConfig = structuredClone(config);
   applyTheme(config.theme, false);
-  applyScale();
   renderThresholdUI();
   renderProviderList();
   void refreshProviderUsers();

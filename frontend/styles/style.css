@@ -1553,45 +1553,6 @@ button {
 }
 
 
-@media (max-width: 230px) {
-  .shell {
-    padding-right: 8px;
-    padding-left: 8px;
-  }
-
-  .titlebar {
-    margin-right: -8px;
-    margin-left: -8px;
-    padding-left: 6px;
-  }
-
-  .window-buttons>button,
-  #settings-btn {
-    width: 30px;
-  }
-
-  .settings-form {
-    padding-right: 10px;
-    padding-left: 10px;
-  }
-
-  .refresh-setting-row,
-  .theme-setting-row,
-  .hotkey-setting-row,
-  .setup-provider-head {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .refresh-setting-row select {
-    min-width: 0;
-  }
-
-  .hotkey-setting-row select {
-    min-width: 0;
-  }
-}
-
 .setup-provider-actions button {
   padding: 3px 8px;
   font-size: .67rem;
@@ -1960,4 +1921,3 @@ body { overflow: hidden; }
 .setup-screen { flex-shrink: 0; }
 .settings-body { overflow: auto; scrollbar-gutter: stable; }
 .settings-shell { min-width: 300px; }
-.scale-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .75rem; color: var(--muted); }

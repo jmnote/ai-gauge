@@ -2,7 +2,7 @@ import {
   parseIntervalToSeconds, normalizeConfig, VALID_THEMES,
   shouldCountFailure, shouldScheduleRetry, isExpectedSetupState,
   shouldKeepStaleData, retryDelay, providerVisibilityAction,
-  normalizeWindowWidth, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
+  normalizeWindowWidth, windowScale, providerTypeLabel, shouldShowProviderUser, DEFAULT_REFRESH_SECONDS,
   usageDetailRows,
 } from '/logic.mjs';
 import { createDropdown } from '/ui/dropdown.mjs';
@@ -994,8 +994,10 @@ function applyTheme(theme, persist = true) {
 }
 
 applyTheme(VALID_THEMES.has(config.theme) ? config.theme : 'system');
-document.body.style.zoom = config.uiScale / 100;
-rpc('SetUILayoutScale', config.uiScale).catch(() => { });
+function applyWindowScale() {
+  document.body.style.zoom = windowScale(window.innerWidth);
+}
+applyWindowScale();
 
 systemTheme.addEventListener('change', () => {
   if (document.documentElement.dataset.theme === 'system') applyTheme('system', false);
@@ -1013,16 +1015,8 @@ settingsBtn.addEventListener('click', event => {
 
 function applyExternalConfig(newConfig) {
   if (!newConfig) return;
-  const previousScale = config.uiScale;
   config = normalizeMainConfig(newConfig);
   applyTheme(config.theme, false);
-  document.body.style.zoom = config.uiScale / 100;
-  if (config.uiScale !== previousScale) {
-    rpc('SetUILayoutScale', config.uiScale).catch(() => { }).finally(() => {
-      lastReportedHeight = 0;
-      requestWindowResize();
-    });
-  }
   syncProviderCards();
   config.providers.forEach(instance => scheduleProvider(instance.id));
   refreshStatusTooltips();
@@ -1144,36 +1138,22 @@ document.getElementById('hide-window').addEventListener('click', () => {
 
 let lastReportedHeight = 0;
 let resizeTimer = null;
-let widthSettleTimer = null;
-let lastMeasuredWidth = window.innerWidth;
-let lastWidthChangeAt = 0;
 function requestWindowResize() {
   if (resizeTimer) cancelAnimationFrame(resizeTimer);
   resizeTimer = requestAnimationFrame(() => {
-    if (window.innerWidth !== lastMeasuredWidth) {
-      lastMeasuredWidth = window.innerWidth;
-      lastWidthChangeAt = performance.now();
-    }
-    const remaining = 180 - (performance.now() - lastWidthChangeAt);
-    if (lastWidthChangeAt && remaining > 0) {
-      clearTimeout(widthSettleTimer);
-      widthSettleTimer = setTimeout(requestWindowResize, remaining);
-      return;
-    }
     const shell = document.querySelector('.shell');
     if (!shell) return;
+    const scale = windowScale(window.innerWidth);
     const shellTop = shell.getBoundingClientRect().top;
-    const scale = config.uiScale / 100;
-    const bottomPadding = parseFloat(getComputedStyle(shell).paddingBottom) * scale;
     const children = [...shell.children].filter(child =>
       child.id !== 'window-size-indicator' && child.getClientRects().length);
     const bottom = Math.max(shellTop, ...children.map(child => child.getBoundingClientRect().bottom));
-    const height = Math.ceil(bottom - shellTop + shell.scrollTop * scale + bottomPadding) + 1;
-    if (height > 0 && Math.abs(height - lastReportedHeight) >= 2) {
+    const height = Math.ceil((bottom - shellTop) / scale + shell.scrollTop
+      + parseFloat(getComputedStyle(shell).paddingBottom)) + 1;
+    const mismatch = Math.abs(window.innerHeight - height * scale) > 2 * scale;
+    if (height > 0 && (mismatch || Math.abs(height - lastReportedHeight) >= 2)) {
       lastReportedHeight = height;
-      // The backend preserves the window's current user-selected width and
-      // changes only its height to fit the reflowed content.
-      wails.Call.ByName('github.com/jmnote/ai-gauge/internal/app.App.SetContentHeight', height).catch(() => { });
+      rpc('SetContentHeight', height).catch(() => { });
     }
   });
 }
@@ -1199,13 +1179,12 @@ let widthIndicatorTimer = null;
 let lastObservedWidth = window.innerWidth;
 const widthIndicator = document.getElementById('window-size-indicator');
 window.addEventListener('resize', () => {
+  applyWindowScale();
+  requestWindowResize();
   const width = normalizeWindowWidth(window.innerWidth);
   if (width === normalizeWindowWidth(lastObservedWidth)) return;
   lastObservedWidth = window.innerWidth;
-  lastMeasuredWidth = window.innerWidth;
-  lastWidthChangeAt = performance.now();
-  requestWindowResize();
-  widthIndicator.textContent = `${width} px`;
+  widthIndicator.textContent = `${Math.round(windowScale(width) * 100)}%`;
   widthIndicator.classList.add('is-visible');
   clearTimeout(widthIndicatorTimer);
   widthIndicatorTimer = setTimeout(() => widthIndicator.classList.remove('is-visible'), 700);

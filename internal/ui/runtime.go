@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"sync"
+	"sync/atomic"
 
 	usageapp "github.com/jmnote/ai-gauge/internal/app"
 	"github.com/jmnote/ai-gauge/internal/config"
@@ -29,15 +30,17 @@ type runtime struct {
 	settingsWindow *application.WebviewWindow
 	icon           []byte
 	activeHotkey   string
-	uiScale        int
 	layoutMu       sync.Mutex
+	contentHeight  atomic.Int32
+	sizing         atomic.Bool
 }
 
 const (
 	initialWindowWidth  = 250
 	initialWindowHeight = 250
+	minWindowHeight     = 100
 	minWindowWidth      = 200
-	maxWindowWidth      = 600
+	maxWindowWidth      = 1000
 )
 
 func Run(frontendAssets fs.FS, icon []byte, startHidden, openSettings bool) error {
@@ -45,11 +48,13 @@ func Run(frontendAssets fs.FS, icon []byte, startHidden, openSettings bool) erro
 	appService := usageapp.NewApp(rt.setContentHeight, rt.setWindowWidth, rt.setAlwaysOnTop, rt.hideToTray, rt.showSettingsWindow, rt.emitSettingsChanged, rt.setGlobalHotkey)
 	rt.appService = appService
 	appService.SetSettingsContentHeightHandler(rt.setSettingsContentHeight)
-	appService.SetUILayoutScaleHandler(rt.setUIScale)
 
 	rt.application = application.New(application.Options{
 		Name: "AI Gauge",
 		Icon: icon,
+		Windows: application.WindowsOptions{
+			WndProcInterceptor: rt.interceptMessage,
+		},
 		Services: []application.Service{
 			application.NewService(appService),
 		},
@@ -72,16 +77,16 @@ func Run(frontendAssets fs.FS, icon []byte, startHidden, openSettings bool) erro
 		// - so the main window's page stays at the frontend root while
 		// settings/provider, which are only ever opened by their explicit
 		// URL, live under dialogs/.
-		URL:           "/index.html",
-		Width:         initialWindowWidth,
-		Height:        initialWindowHeight,
-		MinWidth:      minWindowWidth,
-		MinHeight:     initialWindowHeight,
-		MaxWidth:      maxWindowWidth,
-		MaxHeight:     initialWindowHeight,
-		DisableResize: false,
-		Frameless:     true,
-		Hidden:        startHidden,
+		URL:                 "/index.html",
+		Width:               initialWindowWidth,
+		Height:              initialWindowHeight,
+		MinWidth:            minWindowWidth,
+		MinHeight:           minWindowHeight,
+		MaxWidth:            maxWindowWidth,
+		DisableResize:       false,
+		MaximiseButtonState: application.ButtonDisabled,
+		Frameless:           true,
+		Hidden:              startHidden,
 		Windows: application.WindowsWindow{
 			NonClientRegionSupport: true,
 		},
@@ -103,71 +108,33 @@ func workAreaSize(window *application.WebviewWindow) (int, int) {
 	return 0, 0
 }
 
-func minimumWindowWidth(scale int) int {
-	return min(minWindowWidth*max(scale, 100)/100, maxWindowWidth)
-}
-
-func rescaleWindowWidth(width, from, to int) int {
-	if from > 0 {
-		width = (width*to + from/2) / from
-	}
-	return max(minimumWindowWidth(to), min(width, maxWindowWidth))
-}
-
-func (rt *runtime) setUIScale(scale int) {
-	rt.layoutMu.Lock()
-	defer rt.layoutMu.Unlock()
-	previousScale := rt.uiScale
-	rt.uiScale = scale
-	if rt.window != nil && previousScale != scale {
-		width, height := rt.window.Size()
-		minimumWidth := minimumWindowWidth(scale)
-		if workWidth, _ := workAreaSize(rt.window); workWidth > 0 {
-			minimumWidth = min(minimumWidth, workWidth)
-		}
-		rt.window.SetMinSize(minimumWidth, height)
-		rt.setWindowWidthLocked(rescaleWindowWidth(width, previousScale, scale))
-	}
-	if rt.settingsWindow != nil {
-		width := 320 * scale / 100
-		if workWidth, _ := workAreaSize(rt.settingsWindow); workWidth > 0 {
-			width = min(width, workWidth)
-		}
-		_, height := rt.settingsWindow.Size()
-		rt.settingsWindow.SetSize(width, height)
-	}
-}
-
 func (rt *runtime) setContentHeight(height int) {
-	rt.layoutMu.Lock()
-	defer rt.layoutMu.Unlock()
-	rt.setContentHeightLocked(height)
+	rt.contentHeight.Store(int32(height))
+	rt.fitContentHeight()
 }
 
-func (rt *runtime) setContentHeightLocked(height int) {
-	if rt.window == nil {
+func (rt *runtime) fitContentHeight() {
+	rt.layoutMu.Lock()
+	defer rt.layoutMu.Unlock()
+	if rt.window == nil || rt.sizing.Load() {
 		return
 	}
-	if _, workHeight := workAreaSize(rt.window); workHeight > 0 {
-		height = min(height, workHeight)
+	width, _ := rt.window.Size()
+	rt.resizeWindowLocked(width)
+}
+
+func (rt *runtime) resizeWindowLocked(width int) {
+	currentWidth, currentHeight := rt.window.Size()
+	workWidth, workHeight := workAreaSize(rt.window)
+	if workWidth > 0 {
+		width = min(width, workWidth)
 	}
-	width, currentHeight := rt.window.Size()
-	if height == currentHeight {
+	height := currentHeight
+	if contentHeight := int(rt.contentHeight.Load()); contentHeight > 0 {
+		height = scaledHeight(width, contentHeight, workHeight)
+	}
+	if width == currentWidth && height == currentHeight {
 		return
-	}
-	minimumWidth := minimumWindowWidth(rt.uiScale)
-	if workWidth, _ := workAreaSize(rt.window); workWidth > 0 {
-		minimumWidth = min(minimumWidth, workWidth)
-	}
-	// Resizing is enabled so the user can choose a width, but height remains
-	// content-driven. Update the equal min/max height constraints in an order
-	// that never temporarily crosses them, then apply the new content height.
-	if height >= currentHeight {
-		rt.window.SetMaxSize(maxWindowWidth, height)
-		rt.window.SetMinSize(minimumWidth, height)
-	} else {
-		rt.window.SetMinSize(minimumWidth, height)
-		rt.window.SetMaxSize(maxWindowWidth, height)
 	}
 	rt.window.SetSize(width, height)
 	rt.clampWindow()
@@ -195,20 +162,21 @@ func (rt *runtime) setSettingsContentHeight(height int) {
 func (rt *runtime) setWindowWidth(width int) {
 	rt.layoutMu.Lock()
 	defer rt.layoutMu.Unlock()
-	rt.setWindowWidthLocked(width)
+	if rt.window != nil {
+		rt.resizeWindowLocked(width)
+	}
 }
 
-func (rt *runtime) setWindowWidthLocked(width int) {
-	if rt.window == nil {
+func (rt *runtime) resizeSettingsWindow(windowWidth int) {
+	rt.layoutMu.Lock()
+	defer rt.layoutMu.Unlock()
+	if rt.settingsWindow == nil {
 		return
 	}
-	_, height := rt.window.Size()
-	width = max(width, minimumWindowWidth(rt.uiScale))
-	if workWidth, _ := workAreaSize(rt.window); workWidth > 0 {
-		width = min(width, workWidth)
+	width, height := rt.settingsWindow.Size()
+	if target := settingsWidthFor(windowWidth); width > 0 && width != target {
+		rt.settingsWindow.SetSize(target, height)
 	}
-	rt.window.SetSize(width, height)
-	rt.clampWindow()
 }
 
 // emitSettingsChanged broadcasts a settings update to every open window (main
@@ -220,6 +188,7 @@ func (rt *runtime) emitSettingsChanged(settings config.Settings) {
 		return
 	}
 	rt.application.Event.Emit(settingsChangedEvent, settings)
+	rt.resizeSettingsWindow(settings.WindowWidth)
 }
 
 func (rt *runtime) setAlwaysOnTop(alwaysOnTop bool) {
@@ -298,15 +267,19 @@ func (rt *runtime) showSettingsWindow() {
 }
 
 func (rt *runtime) createSettingsWindow() {
+	width := baseSettingsWidth
+	if settings, err := rt.appService.GetSettings(); err == nil {
+		width = settingsWidthFor(settings.WindowWidth)
+	}
 	rt.settingsWindow = rt.application.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:            "settings",
 		Title:           "AI Gauge - Settings",
 		URL:             "/dialogs/settings.html",
-		Width:           320,
+		Width:           width,
 		Height:          560,
-		MinWidth:        320,
+		MinWidth:        baseSettingsWidth,
 		MinHeight:       300,
-		MaxWidth:        640,
+		MaxWidth:        maxSettingsWidth,
 		MaxHeight:       1600,
 		DisableResize:   true,
 		Frameless:       true,

@@ -128,12 +128,12 @@ them again, so both themes show the same usage data. It writes:
 - `docs/screenshots/aigauge-settings-light.png`
 - `docs/screenshots/aigauge-settings-dark.png`
 
-Exit AI Gauge first; the helper stops if it is already running. It captures at 100% UI scale and a
-250px main window by default, then restores the original settings file, including the theme. To
-adjust the render wait, scale, or width, invoke the capture helper directly, for example:
+Exit AI Gauge first; the helper stops if it is already running. It captures a 250px main window
+(100% scale) by default, then restores the original settings file, including the theme. To
+adjust the render wait or width, invoke the capture helper directly, for example:
 
 ```powershell
-.\hack\screenshot.ps1 -RenderWaitSeconds 5 -UIScale 150 -WindowWidth 375
+.\hack\screenshot.ps1 -RenderWaitSeconds 5 -WindowWidth 375
 ```
 
 Capturing live provider data needs real logged-in accounts and a sufficiently long

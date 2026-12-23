@@ -17,7 +17,7 @@ export function formatRefreshOption(seconds) {
 }
 export const MAX_RETRY_DELAY_SECONDS = 1800;
 export const MIN_WINDOW_WIDTH = 200;
-export const MAX_WINDOW_WIDTH = 600;
+export const MAX_WINDOW_WIDTH = 1000;
 export const DEFAULT_WINDOW_WIDTH = 250;
 export const HOTKEY_OPTIONS = [
   { value: 'Ctrl+Shift+G', label: 'Ctrl + Shift + G' },
@@ -41,6 +41,10 @@ export const VALID_THEMES = new Set(['light', 'dark', 'system']);
 
 const clampSeconds = seconds =>
   Math.max(MIN_REFRESH_SECONDS, Math.min(MAX_REFRESH_SECONDS, seconds));
+
+export function windowScale(width) {
+  return width >= MIN_WINDOW_WIDTH && width <= MAX_WINDOW_WIDTH ? width / DEFAULT_WINDOW_WIDTH : 1;
+}
 
 export function normalizeWindowWidth(value) {
   const width = Number(value);
@@ -146,7 +150,6 @@ export const DEFAULT_CONFIG = {
   providers: [],
   windowWidth: DEFAULT_WINDOW_WIDTH,
   theme: 'system',
-  uiScale: 100,
   hotkeyShortcut: '',
   thresholds: {
     warning: { enabled: true, value: 50 },
@@ -171,7 +174,6 @@ export function normalizeConfig(value, defaultConfig = DEFAULT_CONFIG) {
   return {
     providers: normalizeProviders(value?.providers),
     windowWidth: normalizeWindowWidth(value?.windowWidth),
-    uiScale: Number.isInteger(value?.uiScale) && value.uiScale >= 100 && value.uiScale <= 200 && value.uiScale % 25 === 0 ? Math.min(value.uiScale, 150) : 100,
     theme: VALID_THEMES.has(theme) ? theme : effectiveDefault.theme,
     hotkeyShortcut,
     thresholds: { warning, critical }

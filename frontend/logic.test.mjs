@@ -25,6 +25,7 @@ import {
   normalizeProviders,
   normalizeThreshold,
   normalizeWindowWidth,
+  windowScale,
   parseIntervalToSeconds,
   providerTypeLabel,
   providerVisibilityAction,
@@ -97,7 +98,7 @@ test('normalizeConfig falls back to DEFAULT_CONFIG when defaultConfig is omitted
 test('window width is restored within the supported range', () => {
   assert.equal(normalizeWindowWidth(320), 320);
   assert.equal(normalizeWindowWidth(100), 200);
-  assert.equal(normalizeWindowWidth(900), 600);
+  assert.equal(normalizeWindowWidth(1200), 1000);
   assert.equal(normalizeWindowWidth('invalid'), DEFAULT_WINDOW_WIDTH);
 });
 
@@ -406,8 +407,11 @@ test('dot menu qualifies separate amounts when multiple limits exist', () => {
   ]);
   assert.equal(rows[0].value, '0');
 });
-test('UI scale accepts supported steps and defaults invalid values', () => {
-  for (const value of [100, 125, 150]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, value);
-  for (const value of [175, 200]) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 150);
-  for (const value of [undefined, 0, 99, 110, 225, 300, '200']) assert.equal(normalizeConfig({ uiScale: value }).uiScale, 100);
+
+test('window scale follows the width within the supported range', () => {
+  assert.equal(windowScale(200), 0.8);
+  assert.equal(windowScale(250), 1);
+  assert.equal(windowScale(375), 1.5);
+  assert.equal(windowScale(1000), 4);
+  assert.equal(windowScale(1920), 1);
 });

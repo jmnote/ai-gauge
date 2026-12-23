@@ -47,7 +47,6 @@ type App struct {
 	startupMu             sync.Mutex
 	onContentHeight       func(height int)
 	onSettingsHeight      func(height int)
-	onUIScale             func(scale int)
 	onWindowWidth         func(width int)
 	onSetAlwaysOnTop      func(alwaysOnTop bool)
 	onHideToTray          func()
@@ -96,14 +95,6 @@ func (a *App) SetSettingsContentHeight(height int) {
 
 func (a *App) SetSettingsContentHeightHandler(handler func(int)) { a.onSettingsHeight = handler }
 
-func (a *App) SetUILayoutScale(scale int) {
-	if scale >= 100 && scale <= 150 && scale%25 == 0 && a.onUIScale != nil {
-		a.onUIScale(scale)
-	}
-}
-
-func (a *App) SetUILayoutScaleHandler(handler func(int)) { a.onUIScale = handler }
-
 // NewApp wires the App service to the callbacks its host (internal/ui)
 // implements against the actual window/tray/hotkey APIs. onSettingsChanged is
 // invoked whenever settings are persisted, so the host can push the change to
@@ -136,8 +127,8 @@ func (a *App) SetWindowWidth(width int) {
 	if width < 200 {
 		width = 200
 	}
-	if width > 600 {
-		width = 600
+	if width > 1000 {
+		width = 1000
 	}
 	a.onWindowWidth(width)
 }
@@ -540,16 +531,6 @@ func (a *App) updateSettings(update func(*config.Settings) error) error {
 	return nil
 }
 
-func (a *App) SetUIScale(scale int) error {
-	if scale < 100 || scale > 150 || scale%25 != 0 {
-		return fmt.Errorf("invalid UI scale %d", scale)
-	}
-	return a.updateSettings(func(settings *config.Settings) error {
-		settings.UIScale = scale
-		return nil
-	})
-}
-
 func (a *App) SetTheme(theme string) error {
 	if theme != "light" && theme != "dark" && theme != "system" {
 		return fmt.Errorf("invalid theme %q", theme)
@@ -561,7 +542,7 @@ func (a *App) SetTheme(theme string) error {
 }
 
 func (a *App) SetSavedWindowWidth(width int) error {
-	if width < 200 || width > 600 {
+	if width < 200 || width > 1000 {
 		return fmt.Errorf("window width %d is outside the supported range", width)
 	}
 	return a.updateSettings(func(settings *config.Settings) error {

@@ -46,7 +46,6 @@ type Thresholds struct {
 type Settings struct {
 	Providers      []ProviderInstance `json:"providers"`
 	WindowWidth    int                `json:"windowWidth"`
-	UIScale        int                `json:"uiScale"`
 	Theme          string             `json:"theme"`
 	Thresholds     Thresholds         `json:"thresholds"`
 	HotkeyShortcut string             `json:"hotkeyShortcut"`
@@ -102,7 +101,6 @@ func Default() Settings {
 	return Settings{
 		Providers:   nil,
 		WindowWidth: 250,
-		UIScale:     100,
 		Theme:       "system",
 		Thresholds: Thresholds{
 			Warning:  Threshold{Enabled: true, Value: 50},
