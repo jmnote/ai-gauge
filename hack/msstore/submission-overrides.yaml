@@ -28,10 +28,11 @@ Listings:
         - Global hotkey toggle to show and hide the window
         - Optional Windows startup with the window shown or in the system tray
         - Independent warning and critical thresholds in 5% steps or disabled
-      ReleaseNotes: Provider refresh intervals now include 2-minute and
-        20-minute options in Settings. Settings also links to the AI Gauge
-        GitHub repository and Microsoft Store page next to the version number.
-        Usage API calls now send an AI Gauge User-Agent header.
+      ReleaseNotes: |
+        - Drag the side edges to change the window width.
+        - Drag the corners to scale everything up to 200%.
+        - Double-click the title bar to fill the screen, and again to restore.
+        - The Settings window is larger and easier to read.
 
 NotesForCertification: |
   AI Gauge is a Windows tray widget for Codex, Claude Code, GitHub Copilot, and
