@@ -17,6 +17,20 @@
   <img src="docs/screenshots/aigauge-main-dark.png" width="320" alt="AI Gauge Dark theme">
 </p>
 
+## Install
+
+With [winget](https://learn.microsoft.com/windows/package-manager/winget/):
+
+```powershell
+winget install ai-gauge
+```
+
+Then open a new terminal and run `ai-gauge`. To update later, run `winget upgrade ai-gauge`.
+
+AI Gauge is also available from the [Microsoft Store](https://apps.microsoft.com/detail/9mt65km56p99),
+which adds it to the Start menu and updates it automatically. New versions can reach winget and the
+Store at different times.
+
 ## Features
 
 - Monitor remaining quotas and reset times for OpenAI Codex, Claude Code, GitHub Copilot, and
