@@ -56,8 +56,15 @@ signs it; the unsigned MSIX is not attached to the GitHub release because it can
 The workflow also submits each release to the `jmnote.ai-gauge` package in
 [winget-pkgs](https://github.com/microsoft/winget-pkgs) with `wingetcreate update`, pointing at the
 portable executable. This needs a `WINGET_TOKEN` secret: a classic personal access token with the
-`public_repo` scope, which `wingetcreate` uses to push to a fork of winget-pkgs and open the pull
-request. The new version is available from winget once that pull request is merged.
+`public_repo` and `workflow` scopes, which `wingetcreate` uses to sync a fork of winget-pkgs, push to
+it, and open the pull request. GitHub requires `workflow` when the synced commits change workflow
+files. The new version is available from winget once that pull request is merged.
+
+If the `winget` job fails, fix the cause and rerun only that job:
+
+- `Token was invalid`: create a new token and update the `WINGET_TOKEN` secret.
+- `The forked repository could not be synced`: run
+  `gh repo sync <owner>/winget-pkgs --branch master` for the fork owned by the token's account.
 
 The portable `.exe` runs unsigned and needs no installation - unlike the MSIX, which either goes through
 Store certification or needs a certificate matching the package Publisher installed and trusted
