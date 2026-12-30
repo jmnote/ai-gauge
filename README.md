@@ -22,10 +22,10 @@
 With [winget](https://learn.microsoft.com/windows/package-manager/winget/):
 
 ```powershell
-winget install ai-gauge
+winget install -e --id jmnote.ai-gauge
 ```
 
-Then open a new terminal and run `ai-gauge`. To update later, run `winget upgrade ai-gauge`.
+Then open a new terminal and run `ai-gauge`. To update later, run `winget upgrade -e --id jmnote.ai-gauge`.
 
 AI Gauge is also available from the [Microsoft Store](https://apps.microsoft.com/detail/9mt65km56p99),
 which adds it to the Start menu and updates it automatically. New versions can reach winget and the
